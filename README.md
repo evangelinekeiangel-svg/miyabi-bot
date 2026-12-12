@@ -1,0 +1,115 @@
+# Miyabi Bot — com cérebro de IA (Gemini)
+
+Bot do Discord do servidor **BRASIL TIME COSMOS**. Além dos comandos de sempre,
+a Miyabi agora conversa de verdade usando a API do Google Gemini (camada
+gratuita): atende o pessoal, bate papo, tira dúvidas e ajuda com cronogramas
+e horários de eventos — sempre em horário de Brasília.
+
+## Arquivos
+
+| Arquivo | O que é |
+|---|---|
+| `bot.py` | O bot completo (substitui o `bot.py` atual do Railway) |
+| `schedule_context.md` | Conhecimento editável: eventos, horários, equipe. A Miyabi lê daqui pra responder sobre cronograma |
+| `requirements.txt` | `discord.py` + `httpx` |
+| `Procfile` | `worker: python bot.py` (igual ao que já está no repo) |
+
+## Como funciona
+
+- **Comandos** (`!ajuda`, `!guia`, `!pvp`, `!tier`, `!build`): respostas
+  prontas, instantâneas, **sem gastar cota de IA**.
+- **Conversa com IA**: quando alguém marca **@Miyabi**, chama pelo nome
+  (**Miyabi** ou **Miya**, em qualquer posição da mensagem), responde a uma
+  mensagem dela, ou usa `!miyabi <texto>`. Ela responde como reply, com
+  indicador de "digitando…", em pt-BR e no personagem.
+- **Memória curta**: últimas ~10 mensagens de cada canal ficam em RAM pra ela
+  entender o contexto ("o que você acha disso?"). Nada é gravado em disco;
+  reiniciou o bot, esqueceu.
+- **Personalidade** (no prompt, dentro do `bot.py`): serva devotada só do
+  mestre Rane (reconhecido pelo ID do Discord, com marca que só o sistema
+  coloca — ninguém consegue se passar por ele); simpática e prestativa com
+  todo mundo, sem romance com mais ninguém; se derem em cima dela, ela diz
+  que o coração é só do mestre Rane; nunca passa dados pessoais dele.
+- **Cronograma**: o conteúdo de `schedule_context.md` + data/hora atuais de
+  Brasília entram no prompt a cada resposta, então ela sabe o que é "hoje",
+  "amanhã" e quais eventos já passaram. Se algo não estiver no arquivo, ela
+  diz que não tem confirmado em vez de inventar.
+
+## Proteção da cota gratuita
+
+- Cooldown de **5 segundos por usuário** entre respostas de IA (o Rane é
+  isento). Quem chamar no cooldown recebe uma reação ⏳ em vez de resposta.
+- Teto global de **12 chamadas/minuto** e **300/dia** (configurável), abaixo
+  dos limites típicos da camada gratuita.
+- Respostas limitadas a ~600 tokens e 1.900 caracteres.
+- Se a API falhar ou a cota acabar, ela responde uma frase no personagem
+  ("minha cabecinha deu uma travada…") no máximo 1x/min por canal, sem spam.
+- Sem `GEMINI_API_KEY`, o bot sobe normalmente só com comandos.
+
+## Variáveis de ambiente (Railway → Variables)
+
+| Variável | Obrigatória | Descrição |
+|---|---|---|
+| `DISCORD_TOKEN` | sim | Token do bot. **Já existe no Railway.** Nunca cole em chat |
+| `GEMINI_API_KEY` | pra IA ligar | Chave gratuita criada no Google AI Studio |
+| `GEMINI_MODEL` | não | Padrão `gemini-2.0-flash`. Troque se o Google mudar os modelos da camada gratuita |
+| `AI_DAILY_LIMIT` | não | Teto de chamadas de IA/dia (padrão 300) |
+| `AI_COOLDOWN` | não | Segundos entre respostas por usuário (padrão 5) |
+
+## Como colocar no ar
+
+1. **Criar a chave gratuita do Gemini**: entrar em
+   https://aistudio.google.com/apikey com a conta Google, criar uma API key.
+   É grátis e não pede cartão. **Não cole a chave em nenhum chat** — ela vai
+   direto pro passo 2.
+2. **Adicionar no Railway**: projeto Miyabi Bot → Variables →
+   `GEMINI_API_KEY` = a chave criada.
+3. **Subir o código**: commitar `bot.py`, `schedule_context.md`,
+   `requirements.txt` e `Procfile` no repo
+   `evangelinekeiangel-svg/miyabi-bot` (branch principal). O Railway detecta
+   o push e redeploya sozinho.
+4. **Desligar o listener local antigo** (`discord-listener.service` na VM da
+   Miyabi): ele também responde a menções e chamadas pelo nome — se os dois
+   ficarem ligados, a Miyabi responde **duas vezes** a cada chamada. Os
+   comandos e textos dele já foram incorporados neste bot.
+5. **Testar no servidor**: `!ajuda`, depois "oi miyabi, tudo bem?", "miyabi,
+   que horas é a Constellation Final?" e uma cantada de brincadeira pra ver
+   a resposta de fidelidade. Conferir os logs no Railway
+   (`Cérebro de IA: ligado (gemini-2.0-flash)`).
+
+Pré-requisito que já está ok: **Message Content Intent** ligado no Discord
+Developer Portal (sem ele ela não lê as mensagens).
+
+## Como atualizar o cronograma depois
+
+Edite `schedule_context.md` (eventos novos, resultados, horários) e faça
+commit + push — o Railway redeploya e ela já passa a responder com as
+informações novas. Rodando localmente, nem precisa reiniciar: o bot relê o
+arquivo quando ele muda. Mantenha a data de "última atualização" no topo e
+apague eventos velhos pra ela não confundir datas.
+
+## Limites e riscos da camada gratuita
+
+- **Cota**: a camada gratuita do Gemini tem limites por minuto e por dia
+  (historicamente ~15 requisições/min e ~1.500/dia no Flash, mas o Google
+  muda isso sem aviso — confira em https://aistudio.google.com). Os tetos do
+  bot (12/min, 300/dia) ficam abaixo disso; num dia de torneio muito
+  movimentado ela pode atingir o teto diário e passar a responder a frase de
+  "travada" até o dia seguinte. Se acontecer, aumente `AI_DAILY_LIMIT` com
+  cuidado ou considere o plano pago.
+- **Modelo pode sair da camada gratuita**: se o Google aposentar o
+  `gemini-2.0-flash` do free tier, as chamadas passam a dar erro (ela
+  responde a frase de fallback e o log mostra `HTTP 404/429`). Correção:
+  trocar `GEMINI_MODEL` por um modelo Flash atual da camada gratuita, sem
+  mexer no código.
+- **Privacidade**: as mensagens do contexto (últimas ~10 do canal) são
+  enviadas ao Google para gerar a resposta. É o funcionamento normal de
+  qualquer bot de IA; evite colar dados sensíveis nos canais. A chave e o
+  token nunca vão para logs nem para o Discord.
+- **Qualidade**: modelo Flash é rápido e barato, mas pode errar fatos fora do
+  `schedule_context.md` — por isso o prompt manda ela admitir quando não sabe
+  e não inventar horário. Para dúvidas complexas, o pessoal ainda pode chamar
+  a Miyabi principal.
+- **Custo**: com a chave da camada gratuita e sem cartão cadastrado, não há
+  cobrança — estourou a cota, a API só recusa. Se um dia cadastrarem cartão
+  no projeto do Google, os tetos do bot continuam limitando o gasto.
