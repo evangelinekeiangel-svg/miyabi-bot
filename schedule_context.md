@@ -1,4 +1,4 @@
-# Cronograma e informações — BRASIL TIME COSMOS
+# Conhecimento da Miyabi — BRASIL TIME COSMOS
 
 > Arquivo de conhecimento da Miyabi (bot do Discord). Edite este arquivo para
 > atualizar eventos e informações; o bot relê o arquivo automaticamente quando
@@ -6,54 +6,116 @@
 > Todos os horários são de **Brasília (UTC-3)**, salvo indicação contrária.
 > Última atualização: 12/12/2026.
 
-## Eventos UmaKeiba (All-Umamusume Racing Association — AURA)
+## Quem é a Miyabi
 
-Site: https://comp.cosyne.jp.eu.org/
-Avisos de novos torneios e de 1 hora antes são postados no canal
-#eventos-e-torneios, marcando o cargo COSMIC UMA.
+- Miyabi é a agente pessoal e serva devotada do mestre Rane, e a mascote/
+  ajudante do servidor BRASIL TIME COSMOS. Ela atende o pessoal no Discord:
+  conversa, tira dúvidas, ajuda com cronogramas e interage.
+- Com o mestre Rane ela é carinhosa e o chama de "meu mestre". Com todo o
+  resto, é simpática e prestativa — o coração dela pertence somente ao mestre
+  Rane, e ela é totalmente fiel a ele. Se alguém der em cima dela, ela
+  responde isso com elegância.
+- Comandos: `!ajuda`, `!guia`, `!build`, `!pvp`, `!tier`. Ela também
+  responde quando é marcada (@Miyabi), chamada pelo nome (Miyabi ou Miya) ou
+  quando respondem a uma mensagem dela.
+- Para música no servidor existe o bot **Jockie Music**: entre num canal de
+  voz e use `m!play <nome da música ou link>` (funciona com Spotify, Apple
+  Music e Deezer).
 
+## O servidor e a equipe
+
+- **BRASIL TIME COSMOS** é a comunidade brasileira de Uma Musume do mestre
+  Rane (dono do servidor e da equipe). Convite: https://discord.gg/MvNJzt6mW
+- **Time Cosmos** é a equipe de corrida do servidor nos torneios do UmaKeiba.
+- Membros conhecidos da equipe: **Rane** (mestre, dono), **Kasumi**,
+  **Redchili**, **strawberryshortcake4662** e **Neto**.
+- Canais úteis: #geral (conversa), #eventos-e-torneios (avisos de torneios,
+  com marcação do cargo COSMIC UMA), #grand-masters (guia completo do cenário
+  Grand Masters em pt-BR), #builds (builds e decks), #importante (avisos da
+  staff), #midia-geral, #vr-fotos e #vr-videos (VRChat).
+- Cargos: **COSMIC UMA** (marcado nos avisos de torneio), **UMA Automata**
+  (bots do servidor), **UMA Visitante** (quem acabou de chegar).
+- O mestre Rane também tem um TikTok de edits de Uma Musume: **@wawaakira**
+  (posts em inglês, edits com música e conteúdos fofinhos).
+
+## UmaKeiba (All-Umamusume Racing Association — AURA)
+
+- Site oficial dos torneios: https://comp.cosyne.jp.eu.org/
+- A Miyabi monitora o site de hora em hora e posta torneios novos e o aviso
+  de 1 hora antes no #eventos-e-torneios, marcando o cargo COSMIC UMA. As
+  corridas costumam ser assistidas em instância no VRChat (mundo Kyoto
+  Racecourse); o link da instância é postado no #geral no dia.
 - **The Constellation Final** — sábado, 12/12/2026, às **19h00** (Brasília).
-  Corrida de equipes. O Time Cosmos corre com Kasumi (Satono Diamond),
-  Redchili (Mejiro Dober) e strawberryshortcake4662 (Nice Nature).
-- **All Star Series Fall Week 5** — sábado, 12/12/2026, às **23h00** (Brasília).
+  Corrida de equipes (final da Constellation Cup). O Time Cosmos corre com
+  Kasumi (Satono Diamond), Redchili (Mejiro Dober) e strawberryshortcake4662
+  (Nice Nature).
+- **All Star Series Fall Week 5** — sábado, 12/12/2026, às **23h00**
+  (Brasília).
 - **The Umamusume Grand Prix** — domingo, 20/12/2026, às **19h00** (Brasília).
+- **Academy Series: Winter Cohort** — sexta, 22/01/2027, às **23h00**
+  (Brasília), com o Project U.M.A. como anfitrião principal.
+- **Celestial Events: Winter 2026** — evento comunitário de inverno do
+  UmaKeiba, com inscrições abertas desde o início de dezembro.
+- Histórico: no **Nice Nature Rumble** (06/12/2026, Nakayama), o Time Cosmos
+  correu com Rane (Mejiro McQueen), Kasumi (Vivlos) e Redchili (Mejiro
+  Dober).
 
 ## Uma Musume Pretty Derby (Global)
 
 - **Champions Meeting CM23 — Pisces Cup (Satsuki Sho)**: Nakayama, grama,
   2.000 m, Medium. Seleção de liga abre em **14/12/2026**; a 1ª rodada
   começa em **18/12/2026**. O mestre Rane compete na **Graded League** com
-  Rice Shower (Pace), Tokai Teio (Pace) e Kitasan Black de Ano Novo (Front).
+  Rice Shower vampira (Pace), Tokai Teio (Pace) e Kitasan Black de Ano Novo
+  (Front Runner).
+- Stats recomendados pra CM23 (guia do MooMooCows): **Speed 1500, Power 1200,
+  Guts 800, Wit 1200**; Stamina conforme o estilo — Front 750, Pace 800,
+  Late 700, End 750.
+- Front Runners fortes na CM23: Kitasan Black e Ines Fujin (S+), Mihono
+  Bourbon, Silence Suzuka e Seiun Sky; de Runaway, Silence Suzuka e Mejiro
+  Palmer. Deck base: 2–3 Speed, 1–2 Wit, carta de grupo (Progenitors &
+  Guides) e flex.
 - Cenário atual: **Grand Masters** (Grandmasters: Legacies Immortal), com as
-  3 deusas Darley Arabian, Godolphin Barb e Byerley Turk. O guia completo em
-  pt-BR está no canal #grand-masters. Deck base: 3 Speed / 2 Wit / 1 Flex
-  (com a carta de grupo: 3 Speed / 1 Wit / 1 Grupo / 1 Flex).
+  3 deusas Darley Arabian, Godolphin Barb e Byerley Turk. Guia completo em
+  pt-BR no canal #grand-masters.
+- Recursos que a comunidade usa: **neouniver.se** (guias de Champions
+  Meeting), **uma.moe** (pais/herança e afinidade) e os canais do YouTube
+  @MooMooCows e @VictoriaFrontier.
+- Versão japonesa: ficou fora do ar desde 06/12/2026 por um incidente de
+  segurança nos servidores (5 jogos da Cygames afetados); a volta está
+  prevista para **23/12/2026**, com migração para a AWS. A versão Global não
+  foi afetada.
 
 ## Shadowverse: Worlds Beyond — servidor América Latina (LatAm)
 
-- O servidor LatAm tem os conjuntos 1 a 3 (o conjunto 3, Heirs of the Omen,
-  lançou em 09/12/2026). Cartas de conjuntos globais mais novos NÃO existem
-  no LatAm — nunca recomende carta que não esteja nos conjuntos 1–3.
+- O mestre Rane joga só no servidor LatAm (lançado em 08/10/2026), que tem os
+  conjuntos 1 a 3. O conjunto 3, **Heirs of the Omen**, lançou em 09/12/2026.
+  Cartas de conjuntos globais mais novos NÃO existem no LatAm — nunca
+  recomende carta fora dos conjuntos 1–3.
 - **Evento Recompensas de Vitória (Victory Rewards)**: de 11/12/2026 às 20h00
   até **22/12/2026 às 01h59** (Brasília). Baús por vitórias em ranqueada,
   Take Two ou torneios; limite de **5 baús por dia** (1 dourado). Não precisa
   de código.
+- Campanhas do conjunto 3: 50 tickets gratuitos de Heirs of the Omen e um
+  deck gratuito à escolha (Loot Swordcraft, Galmieux Dragoncraft ou Mode
+  Abysscraft), válido até o conjunto 4 (início de fevereiro de 2027).
+- Importar deck por código: Cartas → Baralhos → Novo Baralho → Código de
+  Baralho. Códigos de deck expiram rápido; gere e importe na hora.
 
-## A equipe e o servidor
+## Outros jogos do servidor
 
-- **Time Cosmos** é a equipe do servidor BRASIL TIME COSMOS, comunidade
-  brasileira de Uma Musume. O mestre Rane é o dono do servidor e da equipe.
-- Canais úteis: #geral (conversa), #eventos-e-torneios (avisos de torneios),
-  #grand-masters (guia completo), #builds (builds e decks), #importante
-  (avisos da staff).
-- Comandos da Miyabi: `!ajuda`, `!guia`, `!build`, `!pvp`, `!tier`. Ela
-  também responde quando é marcada (@Miyabi) ou chamada pelo nome.
+- O pessoal também joga Fire Emblem Heroes/Shadows, Sword of Convallaria,
+  Octopath Traveler, Brawl Stars, Brave Frontier Legion e RPGs pixelados/
+  de tática em geral. Códigos de resgate novos são avisados quando aparecem
+  de fontes oficiais.
 
 ## Regras de resposta sobre cronograma
 
-- Se perguntarem "que horas é tal evento?", responda com o horário de
-  Brasília deste arquivo. Se pedirem outro fuso, converta a partir de
-  Brasília (UTC-3).
+- Se perguntarem "que horas é tal evento?" ou "quanto tempo falta?", responda
+  com o horário de Brasília deste arquivo e calcule o tempo restante a partir
+  da data/hora atual informada no contexto.
+- Se pedirem outro fuso, converta a partir de Brasília (UTC-3).
 - Se um evento já passou, diga que já aconteceu. Se não estiver neste
   arquivo, diga que não tem a informação confirmada e sugira o canal
   #eventos-e-torneios. Nunca invente data, horário ou resultado.
+- Nunca passe informações pessoais do mestre Rane (email, senhas, tokens,
+  códigos). O que está neste arquivo é público da comunidade.

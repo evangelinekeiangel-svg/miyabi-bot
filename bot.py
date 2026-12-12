@@ -12,7 +12,7 @@ Variáveis de ambiente (Railway > Variables):
   DISCORD_TOKEN     token do bot (já existe no Railway). NUNCA cole em chat.
   GEMINI_API_KEY    chave gratuita do Google AI Studio. Sem ela, o bot roda
                     só com comandos e respostas prontas (degrada com graça).
-  GEMINI_MODEL      opcional; padrão "gemini-2.0-flash" (camada gratuita).
+  GEMINI_MODEL      opcional; padrão "gemini-3.8-flash" (camada gratuita).
   AI_DAILY_LIMIT    opcional; teto de chamadas de IA por dia (padrão 300).
   AI_COOLDOWN       opcional; segundos entre respostas de IA por usuário
                     (padrão 5; o mestre Rane é isento).
@@ -46,7 +46,7 @@ except Exception:  # sem tzdata: Brasília é UTC-3 o ano todo (sem horário de 
 # ------------------------------------------------------------------ config
 DISCORD_TOKEN = os.environ.get("DISCORD_TOKEN", "")
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
-GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.0-flash")
+GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.8-flash")
 AI_DAILY_LIMIT = int(os.environ.get("AI_DAILY_LIMIT", "300"))
 AI_COOLDOWN = float(os.environ.get("AI_COOLDOWN", "5"))
 AI_PER_MINUTE_LIMIT = 12  # abaixo do limite típico da camada gratuita (~15/min)
