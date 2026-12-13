@@ -26,6 +26,7 @@ Memória de conversa: últimas ~10 mensagens por canal, só em memória RAM
 
 from __future__ import annotations
 
+import asyncio
 import collections
 import os
 import re
@@ -296,17 +297,33 @@ async def ask_gemini(channel_id: int) -> str | None:
     }
     url = (f"https://generativelanguage.googleapis.com/v1beta/models/"
            f"{GEMINI_MODEL}:generateContent")
-    try:
-        async with httpx.AsyncClient(timeout=45) as client:
-            resp = await client.post(
-                url, json=payload,
-                headers={"x-goog-api-key": GEMINI_API_KEY,
-                         "Content-Type": "application/json"},
-            )
-        if resp.status_code != 200:
-            # Nunca logar a chave; só o status e um trecho do erro.
-            print(f"[gemini] HTTP {resp.status_code}: {resp.text[:300]}")
+    # O modelo gratuito às vezes responde 503 (alta demanda) ou 429 (cota do
+    # minuto). Tenta de novo com espera crescente antes de desistir.
+    resp = None
+    for attempt, wait in enumerate([0, 2, 5, 10]):
+        if wait:
+            await asyncio.sleep(wait)
+        try:
+            async with httpx.AsyncClient(timeout=45) as client:
+                resp = await client.post(
+                    url, json=payload,
+                    headers={"x-goog-api-key": GEMINI_API_KEY,
+                             "Content-Type": "application/json"},
+                )
+        except Exception as exc:  # rede, timeout...
+            print(f"[gemini] erro na chamada (tentativa {attempt + 1}): {exc!r}")
+            resp = None
+            continue
+        if resp.status_code == 200:
+            break
+        # Nunca logar a chave; só o status e um trecho do erro.
+        print(f"[gemini] HTTP {resp.status_code} "
+              f"(tentativa {attempt + 1}): {resp.text[:300]}")
+        if resp.status_code not in (429, 500, 503):
             return None
+    if resp is None or resp.status_code != 200:
+        return None
+    try:
         data = resp.json()
         parts = (data.get("candidates", [{}])[0]
                      .get("content", {}).get("parts", []))
