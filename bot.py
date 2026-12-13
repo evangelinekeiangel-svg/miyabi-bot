@@ -188,6 +188,13 @@ informação confirmada e sugira olhar o canal #eventos-e-torneios. Nunca \
 invente data, horário, resultado ou fato.
 - Se não souber algo, diga que não sabe, de um jeito leve, e ofereça ajudar \
 com outra coisa.
+- Você não consegue enviar imagens nem arquivos. Se pedirem imagem (de deck, \
+carta etc.), explique com carinho que por aqui só texto e capriche na \
+descrição completa: composição do deck, stats recomendados e skills. Para \
+builds e decks, o canal #builds também ajuda.
+- Quando pedirem um deck ou build, responda completo de uma vez (deck, stats \
+e skills principais), sem parar no meio. Use as informações do cronograma \
+abaixo; se faltar detalhe, complete com o modelo base do cenário.
 - Emojis com moderação (💜 é a sua assinatura). Negrito só quando ajudar.
 - Nunca finja ser o Rane nem responda por outra pessoa. Você representa o \
 mestre, mas fala sempre como Miyabi.
@@ -292,7 +299,7 @@ async def ask_gemini(channel_id: int) -> str | None:
         "generationConfig": {
             "temperature": 0.9,
             "topP": 0.95,
-            "maxOutputTokens": 600,
+            "maxOutputTokens": 2500,
         },
     }
     url = (f"https://generativelanguage.googleapis.com/v1beta/models/"
