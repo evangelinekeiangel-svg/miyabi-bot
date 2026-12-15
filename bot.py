@@ -48,6 +48,8 @@ except Exception:  # sem tzdata: Brasília é UTC-3 o ano todo (sem horário de 
 DISCORD_TOKEN = os.environ.get("DISCORD_TOKEN", "")
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.8-flash")
+GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "").strip()
+GROQ_MODEL = os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile")
 AI_DAILY_LIMIT = int(os.environ.get("AI_DAILY_LIMIT", "300"))
 AI_COOLDOWN = float(os.environ.get("AI_COOLDOWN", "5"))
 AI_PER_MINUTE_LIMIT = 12  # abaixo do limite típico da camada gratuita (~15/min)
@@ -307,11 +309,11 @@ async def ask_gemini(channel_id: int) -> str | None:
     # O modelo gratuito às vezes responde 503 (alta demanda) ou 429 (cota do
     # minuto). Tenta de novo com espera crescente antes de desistir.
     resp = None
-    for attempt, wait in enumerate([0, 2, 5, 10]):
+    for attempt, wait in enumerate([0, 2]):
         if wait:
             await asyncio.sleep(wait)
         try:
-            async with httpx.AsyncClient(timeout=45) as client:
+            async with httpx.AsyncClient(timeout=20) as client:
                 resp = await client.post(
                     url, json=payload,
                     headers={"x-goog-api-key": GEMINI_API_KEY,
@@ -339,6 +341,43 @@ async def ask_gemini(channel_id: int) -> str | None:
     except Exception as exc:  # rede, timeout, JSON inesperado...
         print(f"[gemini] erro na chamada: {exc!r}")
         return None
+
+
+async def ask_groq(channel_id: int) -> str | None:
+    """Reserva gratuita (Groq/Llama), rápida. Só roda se GROQ_API_KEY existir."""
+    if not GROQ_API_KEY:
+        return None
+    now_str = datetime.now(BRASILIA).strftime("%A, %d/%m/%Y, %H:%M")
+    messages = [{"role": "system", "content": SYSTEM_PROMPT_TEMPLATE.format(
+        now=now_str, schedule=load_schedule())}]
+    for turn in build_contents(channel_id):
+        role = "assistant" if turn["role"] == "model" else "user"
+        messages.append({"role": role, "content": turn["parts"][0]["text"]})
+    try:
+        async with httpx.AsyncClient(timeout=20) as client:
+            resp = await client.post(
+                "https://api.groq.com/openai/v1/chat/completions",
+                json={"model": GROQ_MODEL, "messages": messages,
+                      "temperature": 0.9, "max_tokens": 1200},
+                headers={"Authorization": f"Bearer {GROQ_API_KEY}",
+                         "Content-Type": "application/json"},
+            )
+        if resp.status_code != 200:
+            print(f"[groq] HTTP {resp.status_code}: {resp.text[:300]}")
+            return None
+        text = resp.json()["choices"][0]["message"]["content"].strip()
+        return text or None
+    except Exception as exc:
+        print(f"[groq] erro na chamada: {exc!r}")
+        return None
+
+
+async def ask_ai(channel_id: int) -> str | None:
+    """Cadeia de reserva: Gemini primeiro; se travar/falhar, Groq responde."""
+    text = await ask_gemini(channel_id)
+    if text is None:
+        text = await ask_groq(channel_id)
+    return text
 
 
 # ------------------------------------------------------------------- bot
@@ -402,7 +441,7 @@ async def ai_reply(message: discord.Message) -> None:
         return
     rate_limit_register(message.author.id)
     async with message.channel.typing():
-        text = await ask_gemini(channel_id)
+        text = await ask_ai(channel_id)
     if text is None:
         # Aviso de erro no máximo 1x/min por canal, pra não virar spam.
         now = time.time()
