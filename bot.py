@@ -27,7 +27,11 @@ Memória de conversa: últimas ~10 mensagens por canal, só em memória RAM
 from __future__ import annotations
 
 import asyncio
+import base64
 import collections
+import html as html_lib
+import io
+import urllib.parse
 import os
 import re
 import time
@@ -64,7 +68,8 @@ SCHEDULE_PATH = os.path.join(BASE_DIR, "schedule_context.md")
 
 NAME_CALL = re.compile(r"\bmiyabi\b|\bmiya\b", re.IGNORECASE)
 COMMAND_PREFIXES = ("!ajuda", "!help", "!guia", "!grandmasters",
-                    "!grand-masters", "!pvp", "!tier", "!build")
+                    "!grand-masters", "!pvp", "!tier", "!build",
+                    "!imagem", "!desenha", "!pesquisa", "!busca")
 
 FALLBACK_TEXT = (
     "Ai, minha cabecinha deu uma travada agora 😵 "
@@ -86,6 +91,8 @@ HELP_TEXT = (
     "• **!guia** — resumo do cenário Grand Masters\n"
     "• **!build <distância> <estilo>** — modelo de deck, ex: `!build medium pace`\n"
     "• **!pvp** / **!tier** — tiers atuais e a Pisces Cup\n"
+    "• **!imagem <descrição>** — gero uma imagem pra você 🎨\n"
+    "• **!pesquisa <termo>** — pesquiso na web e te conto\n"
     "Também converso de verdade: é só me marcar (@Miyabi) ou me chamar pelo "
     "nome pra tirar dúvidas, falar de cronogramas e horários, ou só bater papo. "
     "O guia completo do Grand Masters, em pt-BR, está no #grand-masters."
@@ -190,10 +197,11 @@ informação confirmada e sugira olhar o canal #eventos-e-torneios. Nunca \
 invente data, horário, resultado ou fato.
 - Se não souber algo, diga que não sabe, de um jeito leve, e ofereça ajudar \
 com outra coisa.
-- Você não consegue enviar imagens nem arquivos. Se pedirem imagem (de deck, \
-carta etc.), explique com carinho que por aqui só texto e capriche na \
-descrição completa: composição do deck, stats recomendados e skills. Para \
-builds e decks, o canal #builds também ajuda.
+- Você consegue gerar e enviar imagens no chat: se pedirem um desenho, \
+oriente a usar **!imagem <descrição>** (ou peça a descrição do que querem). \
+Para deck/build, responda em texto completo e sugira o canal #builds. \
+- Quando a mensagem trouxer RESULTADOS DE PESQUISA WEB, use-os para \
+responder com informação atual e cite as fontes de forma leve.
 - Quando pedirem um deck ou build, responda completo de uma vez (deck, stats \
 e skills principais), sem parar no meio. Use as informações do cronograma \
 abaixo; se faltar detalhe, complete com o modelo base do cenário.
@@ -380,6 +388,86 @@ async def ask_ai(channel_id: int) -> str | None:
     return text
 
 
+# ------------------------------------------------- pesquisa web + imagens
+SEARCH_HINTS = re.compile(
+    r"\b(notícia|noticia|novidade|código|codigo|redeem|lançamento|lancamento|"
+    r"quando|data|hoje|atual|últim|ultim|pesquisa|busca|procura|quem ganhou|"
+    r"resultado|banner|evento novo)\b", re.IGNORECASE)
+IMAGE_HINTS = re.compile(
+    r"(desenha|desenhe|gera|gerar|cria|criar|faz|faça).{0,20}"
+    r"(imagem|desenho|arte|foto|ilustração|ilustracao)", re.IGNORECASE)
+
+
+async def web_search(query: str, limit: int = 5) -> str:
+    """Busca gratuita no DuckDuckGo Lite; retorna títulos+trechos em texto."""
+    try:
+        async with httpx.AsyncClient(timeout=15, follow_redirects=True) as client:
+            resp = await client.get(
+                "https://lite.duckduckgo.com/lite/",
+                params={"q": query},
+                headers={"User-Agent": "Mozilla/5.0 (compatible; MiyabiBot/1.0)"},
+            )
+        if resp.status_code != 200:
+            return ""
+        titles = re.findall(r"result-link'>(.*?)</a>", resp.text, re.S)
+        snippets = re.findall(r"result-snippet'>(.*?)</td>", resp.text, re.S)
+        lines = []
+        for i, title in enumerate(titles[:limit]):
+            clean = html_lib.unescape(re.sub(r"<[^>]+>", "", title)).strip()
+            snip = ""
+            if i < len(snippets):
+                snip = html_lib.unescape(
+                    re.sub(r"<[^>]+>", "", snippets[i])).strip()
+            lines.append(f"- {clean}: {snip[:200]}")
+        return "\n".join(lines)
+    except Exception as exc:
+        print(f"[busca] erro: {exc!r}")
+        return ""
+
+
+async def generate_image(prompt: str) -> bytes | None:
+    """Gera imagem com a mesma chave do Gemini (modelo de imagem)."""
+    if not GEMINI_API_KEY:
+        return None
+    model = os.environ.get("GEMINI_IMAGE_MODEL", "gemini-2.5-flash-image")
+    url = (f"https://generativelanguage.googleapis.com/v1beta/models/"
+           f"{model}:generateContent")
+    payload = {"contents": [{"parts": [{"text": prompt}]}]}
+    try:
+        async with httpx.AsyncClient(timeout=60) as client:
+            resp = await client.post(
+                url, json=payload,
+                headers={"x-goog-api-key": GEMINI_API_KEY,
+                         "Content-Type": "application/json"})
+        if resp.status_code != 200:
+            print(f"[imagem] HTTP {resp.status_code}: {resp.text[:300]}")
+            return None
+        parts = (resp.json().get("candidates", [{}])[0]
+                 .get("content", {}).get("parts", []))
+        for part in parts:
+            data = part.get("inlineData", {}).get("data")
+            if data:
+                return base64.b64decode(data)
+        return None
+    except Exception as exc:
+        print(f"[imagem] erro: {exc!r}")
+        return None
+
+
+async def send_generated_image(message: discord.Message, prompt: str) -> None:
+    async with message.channel.typing():
+        img = await generate_image(prompt)
+    if img is None:
+        await message.reply(
+            "Ai, não consegui gerar a imagem agora 😵 Tenta de novo daqui a "
+            "pouquinho, ou descreve de outro jeitinho pra mim? 💜",
+            mention_author=False)
+        return
+    file = discord.File(io.BytesIO(img), filename="miyabi-imagem.png")
+    await message.reply(f"Prontinho! 🎨 *{prompt[:150]}*", file=file,
+                        mention_author=False)
+
+
 # ------------------------------------------------------------------- bot
 intents = discord.Intents.default()
 intents.message_content = True  # precisa estar ligado no Developer Portal
@@ -416,6 +504,34 @@ async def build(ctx, *, args: str = ""):
     await ctx.send(build_text(args))
 
 
+@bot.command(name="imagem", aliases=["desenha"])
+async def imagem(ctx, *, prompt: str = ""):
+    if not prompt.strip():
+        await ctx.send("Me diz o que desenhar, ex: `!imagem uma Rice Shower "
+                       "na praia ao pôr do sol` 🎨")
+        return
+    await send_generated_image(ctx.message, prompt.strip())
+
+
+@bot.command(name="pesquisa", aliases=["busca"])
+async def pesquisa(ctx, *, query: str = ""):
+    if not query.strip():
+        await ctx.send("Me diz o que pesquisar, ex: `!pesquisa códigos "
+                       "Silver Palace` 🔎")
+        return
+    async with ctx.channel.typing():
+        results = await web_search(query.strip())
+    if not results:
+        await ctx.send("Não achei nada agora 😵 Tenta de novo daqui a pouco?")
+        return
+    # Guarda os resultados no contexto e deixa a IA resumir com carinho.
+    history[ctx.channel.id].append(
+        {"role": "user",
+         "text": f"[RESULTADOS DE PESQUISA WEB sobre '{query.strip()}']:\n"
+                 f"{results[:1500]}\nResuma isso de forma útil e curta."})
+    await ai_reply(ctx.message)
+
+
 def is_ai_trigger(message: discord.Message) -> bool:
     """@menção, chamada pelo nome (Miyabi/Miya) ou resposta a mensagem dela."""
     if bot.user in message.mentions:
@@ -440,6 +556,13 @@ async def ai_reply(message: discord.Message) -> None:
             pass
         return
     rate_limit_register(message.author.id)
+    content_now = (message.content or "")
+    if SEARCH_HINTS.search(content_now):
+        results = await web_search(content_now[:200])
+        if results:
+            history[channel_id].append(
+                {"role": "user",
+                 "text": f"[RESULTADOS DE PESQUISA WEB]:\n{results[:1500]}"})
     async with message.channel.typing():
         text = await ask_ai(channel_id)
     if text is None:
@@ -485,6 +608,9 @@ async def on_message(message: discord.Message):
     if is_ai_trigger(message):
         print(f"[ia] #{message.channel} {message.author} ({message.author.id}): "
               f"{content[:80]!r}")
+        if IMAGE_HINTS.search(content):
+            await send_generated_image(message, content)
+            return
         await ai_reply(message)
 
 
