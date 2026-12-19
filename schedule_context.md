@@ -88,7 +88,7 @@
 ## URB - UMAMUSUME RACING ASSOCIATION BRASIL
 
 - A URB é a associação de corridas do servidor Uma Musume Pretty Derby
-  Brasil (discord.gg/mambo). Lá o Rane é o ADM e se chama **Lin** — nunca
+  Brasil (discord.gg/mambo). Lá ele é o ADM e se chama **Rane** mesmo — nunca
   chame ele de mestre naquele servidor. Chame as outras pessoas de treinador.
 - **Registro de treinador**: pelo comando `!registro` no servidor da URB.
   A Miyabi chama a pessoa no DM, captura nome/ID do Discord automaticamente
