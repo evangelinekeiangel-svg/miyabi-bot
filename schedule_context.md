@@ -100,7 +100,9 @@
   A Miyabi chama a pessoa no DM, captura nome/ID do Discord automaticamente
   e pergunta nome de treinador no jogo, ID de treinador, rank do Team
   Trials em letra (ex: Rank S, Rank UG; qualquer rank, só pra balancear) e
-  foto/bio/rede social opcionais. Foto e bio passam por aprovação.
+  foto/bio/rede social opcionais. Foto e bio passam por aprovação. O
+  resumo confirmado é postado no canal registro marcando a pessoa com
+  menção para ela conferir os dados.
 - Primeiros Debuts de Natal (data a definir, inscrições ainda não abertas):
   GP Braia Taça de Prata Debut, GP Braia Presidente da República Debut e
   GP Braia Linneo de Paula Machado Debut — Tokyo, Turf, 1600m Mile,

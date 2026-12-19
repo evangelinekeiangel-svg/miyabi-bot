@@ -28,7 +28,8 @@ e horários de eventos — sempre em horário de Brasília.
   (ou `pular`) e confirmação com aceite das regras. `!cancelar` encerra;
   cada pergunta expira em 5 minutos. O resumo confirmado é postado no canal
   de log de registros (variável `URB_REGISTRO_LOG_CHANNEL_ID`, ou o canal
-  ✨┃registro da categoria URB), de onde a organização lança na planilha
+  ✨┃registro da categoria URB), marcando a pessoa registrada com menção
+  para ela conferir os dados, de onde a organização lança na planilha
   privada do ADM e no site. Nesse servidor, **Lin e Rane são pessoas
   diferentes**: nunca se refira a Lin como Rane nem implique qualquer ligação
   entre eles. Chame cada conta pelo próprio nome, reconheça ADM conforme a

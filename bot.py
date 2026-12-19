@@ -694,9 +694,15 @@ def _esc(text: str) -> str:
     return discord.utils.escape_markdown(str(text))
 
 
-def registro_summary(data: dict, full: bool = True) -> str:
+def registro_summary(data: dict, full: bool = True,
+                     mention: bool = False) -> str:
     lines = [
         "🏇 **Novo registro de treinador — URB**",
+    ]
+    if mention:
+        lines.append(f"<@{data['discord_id']}>, confere se tá tudo "
+                     "certinho, treinador? 💜")
+    lines += [
         f"• Discord: `{_esc(data['discord_name'])}` "
         f"(apelido: {_esc(data['discord_display'])}, ID {data['discord_id']})",
         f"• Nome de treinador no jogo: **{_esc(data['trainer_name'])}**",
@@ -909,7 +915,10 @@ async def run_registro(ctx) -> None:
     posted = False
     if log_channel is not None:
         try:
-            await log_channel.send(registro_summary(data))
+            await log_channel.send(
+                registro_summary(data, mention=True),
+                allowed_mentions=discord.AllowedMentions(
+                    users=True, roles=False, everyone=False))
             posted = True
         except discord.HTTPException as exc:
             print(f"[registro] falha ao postar no canal de log: {exc!r}")
@@ -927,13 +936,17 @@ async def run_registro(ctx) -> None:
             "resumo e avisa a staff da URB, tá?\n\n" + registro_summary(data))
         try:
             await ctx.send(
+                f"<@{data['discord_id']}>, confere se tá tudo certinho, "
+                "treinador? 💜\n"
                 "🏇 Registro recebido de "
                 f"`{_esc(data['discord_name'])}` "
                 f"(treinador **{_esc(data['trainer_name'])}**, "
                 f"{data['rank']}), mas ficou pendente de canal de log. "
                 "Staff, confere o canal **registro** da categoria URB ou "
                 "configura o canal de log pra eu entregar os registros "
-                "completos, tá?")
+                "completos, tá?",
+                allowed_mentions=discord.AllowedMentions(
+                    users=True, roles=False, everyone=False))
         except discord.HTTPException:
             pass
 
