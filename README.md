@@ -27,8 +27,13 @@ e horários de eventos — sempre em horário de Brasília.
   cada pergunta expira em 5 minutos. O resumo confirmado é postado no canal
   de log de registros (variável `URB_REGISTRO_LOG_CHANNEL_ID`, ou o canal
   ✨┃registro da categoria URB), de onde a organização lança na planilha
-  privada do ADM e no site. Nesse servidor ele é o ADM **Rane** mesmo e nunca é
-  chamado de mestre; os demais são chamados de treinador. Nunca pede senha.
+  privada do ADM e no site. Nesse servidor, **Lin e Rane são pessoas
+  diferentes**: nunca se refira a Lin como Rane nem implique qualquer ligação
+  entre eles. Chame cada conta pelo próprio nome, reconheça ADM conforme a
+  conta/cargo e nunca use "mestre" por lá; os demais são chamados de
+  treinador. Se perguntarem a relação entre Lin e Rane, a resposta é que são
+  pessoas diferentes e assuntos internos são da staff, sem confirmar ligação
+  alguma. Nunca pede senha.
 - **Conversa com IA**: quando alguém marca **@Miyabi**, chama pelo nome
   (**Miyabi** ou **Miya**, em qualquer posição da mensagem), responde a uma
   mensagem dela, ou usa `!miyabi <texto>`. Ela responde como reply, com

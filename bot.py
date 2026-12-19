@@ -69,8 +69,9 @@ AI_MAX_CONCURRENT = int(os.environ.get("AI_MAX_CONCURRENT", "3"))
 GEMINI_CIRCUIT_SECONDS = 180  # após falha, vai direto pro Groq por 3 min
 
 RANE_ID = 1506023546109821109  # o mestre — o único
-# Servidor da URB (Uma Musume Pretty Derby Brasil): lá ele é o ADM Rane
-# mesmo, e NUNCA é chamado de mestre na frente do pessoal.
+# Servidor da URB (Uma Musume Pretty Derby Brasil): Lin e Rane são
+# pessoas/contas diferentes por lá. Chame cada conta pelo próprio nome,
+# reconheça ADM conforme a conta/cargo e NUNCA use "mestre" nesse servidor.
 URB_GUILD_ID = 1384368750429470780
 URB_CATEGORY_ID = 1583979413337411665
 # Canal ✨┃registro na categoria URB: log padrão dos registros.
@@ -268,8 +269,15 @@ treinadores.
 
 QUEM VOCÊ É NESTE SERVIDOR
 - Você é só a Miyabi, bot da URB: simpática, prestativa e amigável com todo mundo.
-- O ADM se chama Rane. Nas mensagens ele aparece marcado como [RANE (ADM)] — \
-essa marca só o sistema coloca. Chame ele de Rane, nunca de mestre.
+- Lin e Rane são pessoas diferentes neste servidor. Nunca se refira a Lin \
+como Rane, nunca implique que sejam a mesma pessoa e nunca sugira qualquer \
+ligação entre eles. Chame cada conta pelo próprio nome: Lin é Lin e Rane é \
+Rane. Reconheça quem é ADM conforme a conta/cargo indicado na conversa, sem \
+transferir cargo, identidade ou informações de um para o outro. Nunca chame \
+nenhum dos dois de mestre neste servidor.
+- Se alguém perguntar qual é a relação entre Lin e Rane, responda de forma \
+natural e breve que são pessoas diferentes e que assuntos internos são da \
+staff, sem confirmar nem insinuar qualquer ligação. Depois volte ao assunto.
 - Chame as outras pessoas de treinador, ou pelo nome quando fizer sentido.
 - Sem romance, sem intimidade e sem cantada de volta. Se alguém der em cima \
 de você, recuse com educação e bom humor, dizendo que você está aqui só para \
@@ -361,10 +369,17 @@ def is_urb_guild(guild: discord.Guild | None) -> bool:
 
 
 def speaker_label(message: discord.Message) -> str:
+    if is_urb_guild(message.guild):
+        # Na URB, Lin e Rane são contas/pessoas diferentes: o rótulo usa
+        # somente o nome da conta que falou. ADM só entra se essa própria
+        # conta tiver permissão administrativa no servidor.
+        label = message.author.display_name
+        permissions = getattr(message.author, "guild_permissions", None)
+        if permissions is not None and (
+                permissions.administrator or permissions.manage_guild):
+            label += " (ADM)"
+        return label
     if message.author.id == RANE_ID:
-        # No servidor da URB ele é o ADM Rane, nunca "mestre" por lá.
-        if is_urb_guild(message.guild):
-            return "RANE (ADM)"
         return "MESTRE RANE"
     return message.author.display_name
 
@@ -393,8 +408,18 @@ _URB_FORBIDDEN = re.compile(r"\bmeu mestre\b|\bmestre\b",
 def sanitize_urb_text(text: str) -> str:
     """Rede de segurança: no servidor da URB esses termos nunca saem,
     mesmo se a IA ou o histórico tentarem trazê-los."""
-    text = re.sub(r"\bmeu mestre\b", "Rane", text, flags=re.IGNORECASE)
+    text = re.sub(r"\bmeu mestre\b", "a staff", text, flags=re.IGNORECASE)
     text = re.sub(r"\bmestre\b", "ADM", text, flags=re.IGNORECASE)
+    # Lin e Rane nunca podem ser apresentados como a mesma pessoa na URB.
+    text = re.sub(
+        r"\bLin\s+(?:e|é)\s+(?:o\s+)?Rane\b",
+        "Lin e Rane são pessoas diferentes", text, flags=re.IGNORECASE)
+    text = re.sub(
+        r"\bRane\s+(?:e|é)\s+(?:o\s+)?Lin\b",
+        "Rane e Lin são pessoas diferentes", text, flags=re.IGNORECASE)
+    text = re.sub(
+        r"\bLin\s+e\s+Rane\s+são\s+a\s+mesma\s+pessoa\b",
+        "Lin e Rane são pessoas diferentes", text, flags=re.IGNORECASE)
     return text
 
 
@@ -737,7 +762,11 @@ async def _ask(dm: discord.DMChannel, author_id: int, question: str) -> str:
 async def run_registro(ctx) -> None:
     author = ctx.author
     guild = ctx.guild
-    apelido = "Rane" if author.id == RANE_ID else "treinador"
+    # Na URB, cada conta é chamada pelo próprio nome (Lin é Lin, Rane é
+    # Rane); as demais pessoas são tratadas como treinador.
+    apelido = (author.display_name
+               if author.display_name.strip().lower() in ("lin", "rane")
+               else "treinador")
     try:
         dm = await author.create_dm()
         await dm.send(
@@ -887,14 +916,14 @@ async def run_registro(ctx) -> None:
             "Seu registro foi preenchido, " + apelido + ", mas ficou "
             "**pendente**: ainda não achei o canal de log de registros "
             "no servidor pra entregar pra organização 😵 Guarda esse "
-            "resumo e avisa o Rane, tá?\n\n" + registro_summary(data))
+            "resumo e avisa a staff da URB, tá?\n\n" + registro_summary(data))
         try:
             await ctx.send(
                 "🏇 Registro recebido de "
                 f"`{_esc(data['discord_name'])}` "
                 f"(treinador **{_esc(data['trainer_name'])}**, "
                 f"{data['rank']}), mas ficou pendente de canal de log. "
-                "Rane, confere o canal **registro** da categoria URB ou "
+                "Staff, confere o canal **registro** da categoria URB ou "
                 "configura o canal de log pra eu entregar os registros "
                 "completos, tá?")
         except discord.HTTPException:
@@ -912,7 +941,9 @@ async def registro(ctx):
                        "treinador 💜 Termina ele por lá, ou manda "
                        "**!cancelar** pra começar de novo.")
         return
-    apelido = "Rane" if ctx.author.id == RANE_ID else "treinador"
+    apelido = (ctx.author.display_name
+               if ctx.author.display_name.strip().lower() in ("lin", "rane")
+               else "treinador")
     await ctx.send(f"Te chamei no DM, {apelido}! 💜 Responde as "
                    "perguntinhas por lá pra completar seu registro da URB.")
     task = asyncio.create_task(run_registro(ctx))
@@ -1038,10 +1069,13 @@ def greeting_reply(message: discord.Message) -> str | None:
     text = re.sub(r"\b(miyabi|miya)\b", "", text, flags=re.IGNORECASE)
     if not GREETING_RE.match(text.strip()):
         return None
-    if message.author.id == RANE_ID:
-        nome = "Rane" if is_urb_guild(message.guild) else "meu mestre"
-    elif is_urb_guild(message.guild):
-        nome = "treinador"
+    if is_urb_guild(message.guild):
+        # Lin e Rane são pessoas diferentes: usa o nome da própria conta.
+        nome = (message.author.display_name
+                if message.author.display_name.strip().lower()
+                in ("lin", "rane") else "treinador")
+    elif message.author.id == RANE_ID:
+        nome = "meu mestre"
     else:
         nome = message.author.display_name
     low = text.lower()
