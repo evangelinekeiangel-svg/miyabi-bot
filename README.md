@@ -18,8 +18,10 @@ e horários de eventos — sempre em horário de Brasília.
 
 - **Comandos** (`!ajuda`, `!guia`, `!pvp`, `!tier`, `!build`): respostas
   prontas, instantâneas, **sem gastar cota de IA**.
-- **Registro de treinador da URB** (`!registro` / `!registrar`, no servidor
-  Uma Musume Pretty Derby Brasil): a Miyabi captura nome e ID do Discord
+- **Registro de treinador da URB** (`!registro` / `!registrar`, só no canal
+  ✨┃registro da URB, https://discord.com/channels/1384368750429470780/1583992551952752700;
+  em qualquer outro canal/servidor o bot só orienta a usar lá, sem iniciar
+  DM): a Miyabi captura nome e ID do Discord
   automaticamente e faz as perguntas por DM, uma por vez — nome de treinador
   no jogo, ID de treinador (só números), rank do Team Trials em letra
   (ex: Rank S, Rank UG; qualquer rank), foto/bio/rede social opcionais
