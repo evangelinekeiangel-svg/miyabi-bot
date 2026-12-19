@@ -16,6 +16,10 @@ Variáveis de ambiente (Railway > Variables):
   AI_DAILY_LIMIT    opcional; teto de chamadas de IA por dia (padrão 300).
   AI_COOLDOWN       opcional; segundos entre respostas de IA por usuário
                     (padrão 5; o mestre Rane é isento).
+  URB_REGISTRO_LOG_CHANNEL_ID
+                    opcional; canal de log dos registros de treinador da
+                    URB (!registro). Sem ela, o bot procura um canal
+                    chamado urb-registros no servidor.
 
 Conhecimento editável: schedule_context.md, ao lado deste arquivo. O bot relê
 o arquivo quando ele muda, sem precisar reiniciar.
@@ -59,6 +63,15 @@ AI_COOLDOWN = float(os.environ.get("AI_COOLDOWN", "5"))
 AI_PER_MINUTE_LIMIT = 12  # abaixo do limite típico da camada gratuita (~15/min)
 
 RANE_ID = 1506023546109821109  # o mestre — o único
+# Servidor da URB (Uma Musume Pretty Derby Brasil): lá o Rane é o ADM Lin
+# e NUNCA é chamado de mestre na frente do pessoal.
+URB_GUILD_ID = 1384368750429470780
+URB_CATEGORY_ID = 1583979413337411665
+# Canal ✨┃registro na categoria URB: log padrão dos registros.
+URB_REGISTRO_DEFAULT_CHANNEL_ID = 1583992551952752700
+URB_REGISTRO_LOG_CHANNEL_ID = os.environ.get(
+    "URB_REGISTRO_LOG_CHANNEL_ID", "").strip()
+REGISTRO_TIMEOUT = 300  # segundos por pergunta do !registro (5 min)
 MAX_REPLY_LEN = 1900  # limite do Discord é 2000; margem de segurança
 HISTORY_LEN = 10  # mensagens de contexto por canal
 HISTORY_MSG_CAP = 600  # caracteres por mensagem guardada no contexto
@@ -69,7 +82,8 @@ SCHEDULE_PATH = os.path.join(BASE_DIR, "schedule_context.md")
 NAME_CALL = re.compile(r"\bmiyabi\b|\bmiya\b", re.IGNORECASE)
 COMMAND_PREFIXES = ("!ajuda", "!help", "!guia", "!grandmasters",
                     "!grand-masters", "!pvp", "!tier", "!build",
-                    "!imagem", "!desenha", "!pesquisa", "!busca")
+                    "!imagem", "!desenha", "!pesquisa", "!busca",
+                    "!registro", "!registrar", "!cancelar")
 
 FALLBACK_TEXT = (
     "Ai, minha cabecinha deu uma travada agora 😵 "
@@ -93,6 +107,8 @@ HELP_TEXT = (
     "• **!pvp** / **!tier** — tiers atuais e a Pisces Cup\n"
     "• **!imagem <descrição>** — gero uma imagem pra você 🎨\n"
     "• **!pesquisa <termo>** — pesquiso na web e te conto\n"
+    "• **!registro** — registro de treinador da URB, feito aqui pelo "
+    "Discord mesmo (eu te chamo no DM) 🏇\n"
     "Também converso de verdade: é só me marcar (@Miyabi) ou me chamar pelo "
     "nome pra tirar dúvidas, falar de cronogramas e horários, ou só bater papo. "
     "O guia completo do Grand Masters, em pt-BR, está no #grand-masters."
@@ -242,10 +258,35 @@ def load_schedule() -> str:
     return _schedule_cache["text"] or "(sem informações de cronograma no momento)"
 
 
+def is_urb_guild(guild: discord.Guild | None) -> bool:
+    return guild is not None and (
+        guild.id == URB_GUILD_ID
+        or "uma musume pretty derby brasil" in guild.name.lower())
+
+
 def speaker_label(message: discord.Message) -> str:
     if message.author.id == RANE_ID:
+        # No servidor da URB ele é o ADM Lin, nunca "mestre" por lá.
+        if is_urb_guild(message.guild):
+            return "LIN (ADM)"
         return "MESTRE RANE"
     return message.author.display_name
+
+
+def system_prompt(guild_id: int | None = None) -> str:
+    now_str = datetime.now(BRASILIA).strftime("%A, %d/%m/%Y, %H:%M")
+    prompt = SYSTEM_PROMPT_TEMPLATE.format(now=now_str, schedule=load_schedule())
+    if guild_id == URB_GUILD_ID:
+        prompt += (
+            "\n\nATENÇÃO — SERVIDOR DA URB: esta conversa é no servidor "
+            "Uma Musume Pretty Derby Brasil, da URB - UMAMUSUME RACING "
+            "ASSOCIATION BRASIL. Aqui o Rane é o ADM e se chama Lin: "
+            "chame ele de Lin, NUNCA de mestre neste servidor. Chame as "
+            "outras pessoas de treinador. O registro de treinador da URB "
+            "é pelo comando !registro (você chama a pessoa no DM e "
+            "pergunta nome/ID de treinador no jogo e rank do Team Trials "
+            "em letra). Nunca peça senha de ninguém.\n")
+    return prompt
 
 
 def record(message: discord.Message) -> None:
@@ -297,13 +338,11 @@ def rate_limit_register(user_id: int) -> None:
     daily["count"] += 1
 
 
-async def ask_gemini(channel_id: int) -> str | None:
+async def ask_gemini(channel_id: int, guild_id: int | None = None) -> str | None:
     """Chama o Gemini (REST). Retorna o texto da resposta ou None em erro."""
-    now_str = datetime.now(BRASILIA).strftime("%A, %d/%m/%Y, %H:%M")
     payload = {
         "system_instruction": {
-            "parts": [{"text": SYSTEM_PROMPT_TEMPLATE.format(
-                now=now_str, schedule=load_schedule())}]
+            "parts": [{"text": system_prompt(guild_id)}]
         },
         "contents": build_contents(channel_id),
         "generationConfig": {
@@ -351,13 +390,11 @@ async def ask_gemini(channel_id: int) -> str | None:
         return None
 
 
-async def ask_groq(channel_id: int) -> str | None:
+async def ask_groq(channel_id: int, guild_id: int | None = None) -> str | None:
     """Reserva gratuita (Groq/Llama), rápida. Só roda se GROQ_API_KEY existir."""
     if not GROQ_API_KEY:
         return None
-    now_str = datetime.now(BRASILIA).strftime("%A, %d/%m/%Y, %H:%M")
-    messages = [{"role": "system", "content": SYSTEM_PROMPT_TEMPLATE.format(
-        now=now_str, schedule=load_schedule())}]
+    messages = [{"role": "system", "content": system_prompt(guild_id)}]
     for turn in build_contents(channel_id):
         role = "assistant" if turn["role"] == "model" else "user"
         messages.append({"role": role, "content": turn["parts"][0]["text"]})
@@ -380,11 +417,11 @@ async def ask_groq(channel_id: int) -> str | None:
         return None
 
 
-async def ask_ai(channel_id: int) -> str | None:
+async def ask_ai(channel_id: int, guild_id: int | None = None) -> str | None:
     """Cadeia de reserva: Gemini primeiro; se travar/falhar, Groq responde."""
-    text = await ask_gemini(channel_id)
+    text = await ask_gemini(channel_id, guild_id)
     if text is None:
-        text = await ask_groq(channel_id)
+        text = await ask_groq(channel_id, guild_id)
     return text
 
 
@@ -472,6 +509,330 @@ async def send_generated_image(message: discord.Message, prompt: str) -> None:
 intents = discord.Intents.default()
 intents.message_content = True  # precisa estar ligado no Developer Portal
 bot = commands.Bot(command_prefix="!", intents=intents, help_command=None)
+
+# ------------------------------------------- registro de treinador (URB)
+# !registro no servidor da URB: captura nome/ID do Discord automaticamente
+# e faz as perguntas por DM, uma por vez. O resumo confirmado vai para o
+# canal de log (URB_REGISTRO_LOG_CHANNEL_ID ou canal urb-registros), de
+# onde a organização lança na planilha privada do ADM e no site.
+registro_tasks: dict[int, asyncio.Task] = {}  # user_id -> fluxo em andamento
+
+_SKIP_WORDS = {"pular", "skip", "não", "nao", "n", "-", "nenhum", "nenhuma"}
+_RANK_RE = re.compile(r"^(?:rank\s*)?([a-z]{1,3}\+?\d{0,2})$", re.IGNORECASE)
+
+
+def normalize_rank(text: str) -> str | None:
+    """'s' / 'Rank UG' / 'ss+' -> 'Rank S' / 'Rank UG' / 'Rank SS+'."""
+    m = _RANK_RE.match(text.strip())
+    if not m:
+        return None
+    return "Rank " + m.group(1).upper()
+
+
+def valid_trainer_id(text: str) -> str | None:
+    """ID de treinador no jogo: só números (espaços são ignorados)."""
+    digits = re.sub(r"\s+", "", text.strip())
+    return digits if digits.isdigit() and len(digits) >= 4 else None
+
+
+def is_skip(text: str) -> bool:
+    return text.strip().lower() in _SKIP_WORDS
+
+
+def _esc(text: str) -> str:
+    return discord.utils.escape_markdown(str(text))
+
+
+def registro_summary(data: dict, full: bool = True) -> str:
+    lines = [
+        "🏇 **Novo registro de treinador — URB**",
+        f"• Discord: `{_esc(data['discord_name'])}` "
+        f"(apelido: {_esc(data['discord_display'])}, ID {data['discord_id']})",
+        f"• Nome de treinador no jogo: **{_esc(data['trainer_name'])}**",
+    ]
+    if full:
+        lines.append(f"• ID de treinador no jogo: `{data['trainer_id']}`")
+    lines.append(f"• Rank no Team Trials: **{data['rank']}**")
+    if full:
+        lines.append("• Foto de perfil: "
+                     + (f"<{data['photo']}>" if data["photo"] else "não enviada"))
+        lines.append("• Bio: " + (_esc(data["bio"]) if data["bio"]
+                                   else "não enviada"))
+        lines.append("• Rede social: "
+                     + (_esc(data["social"]) if data["social"]
+                        else "não enviada"))
+    lines.append(f"• Regras aceitas: sim · {data['when']} (Brasília)")
+    return "\n".join(lines)
+
+
+async def find_registro_log_channel(guild: discord.Guild):
+    """Canal de log dos registros, nesta ordem:
+    1. URB_REGISTRO_LOG_CHANNEL_ID (variável de ambiente);
+    2. canal ✨┃registro da categoria URB (id padrão conhecido);
+    3. canal chamado urb-registros, ou registro na categoria URB
+       (o canal site-e-registro NÃO é log, é só do site).
+    """
+    candidate_ids = []
+    if URB_REGISTRO_LOG_CHANNEL_ID.isdigit():
+        candidate_ids.append(int(URB_REGISTRO_LOG_CHANNEL_ID))
+    candidate_ids.append(URB_REGISTRO_DEFAULT_CHANNEL_ID)
+    for channel_id in candidate_ids:
+        channel = bot.get_channel(channel_id)
+        if channel is None:
+            try:
+                channel = await bot.fetch_channel(channel_id)
+            except discord.HTTPException:
+                channel = None
+        if channel is not None:
+            return channel
+    for channel in guild.text_channels:
+        if re.search(r"urb[-_ ]?registros", channel.name.lower()):
+            return channel
+    for channel in guild.text_channels:
+        name = channel.name.lower()
+        if (channel.parent_id == URB_CATEGORY_ID
+                and "registro" in name and "site" not in name):
+            return channel
+    return None
+
+
+class RegistroCancelado(Exception):
+    pass
+
+
+async def _ask(dm: discord.DMChannel, author_id: int, question: str) -> str:
+    """Pergunta no DM e espera a resposta; !cancelar e timeout encerram."""
+    await dm.send(question)
+
+    def check(m: discord.Message) -> bool:
+        return (m.author.id == author_id and m.channel.id == dm.id
+                and not m.author.bot)
+
+    msg = await bot.wait_for("message", check=check,
+                             timeout=REGISTRO_TIMEOUT)
+    text = (msg.content or "").strip()
+    if text.lower().startswith("!cancelar"):
+        raise RegistroCancelado
+    return text
+
+
+async def run_registro(ctx) -> None:
+    author = ctx.author
+    guild = ctx.guild
+    apelido = "Lin" if author.id == RANE_ID else "treinador"
+    try:
+        dm = await author.create_dm()
+        await dm.send(
+            f"Oi, {apelido}! 💜 Vamos fazer seu registro de treinador da "
+            "**URB - UMAMUSUME RACING ASSOCIATION BRASIL** por aqui mesmo, "
+            "rapidinho.\n"
+            f"Já peguei seu Discord automaticamente: `{author.name}` "
+            f"(ID {author.id}), não precisa digitar.\n"
+            "São só algumas perguntinhas, uma por vez. Se quiser parar, "
+            "manda **!cancelar** a qualquer momento. Nunca vou te pedir "
+            "senha, tá?")
+    except discord.Forbidden:
+        await ctx.send(
+            f"{apelido}, tentei te chamar no DM mas suas mensagens diretas "
+            "estão fechadas 😵 Libera o DM de membros do servidor e manda "
+            "**!registro** de novo, tá?")
+        return
+
+    data = {
+        "discord_name": author.name,
+        "discord_display": author.display_name,
+        "discord_id": author.id,
+    }
+    try:
+        # 1) nome de treinador no jogo
+        while True:
+            name = await _ask(
+                dm, author.id,
+                "**1/6** Qual é o seu **nome de treinador no jogo**, "
+                "do jeitinho que aparece lá?")
+            if 0 < len(name) <= 100:
+                data["trainer_name"] = name
+                break
+            await dm.send("Hmm, esse nome ficou vazio ou longo demais. "
+                          "Manda de novo, por favor?")
+
+        # 2) ID de treinador no jogo
+        while True:
+            raw = await _ask(
+                dm, author.id,
+                "**2/6** E o seu **ID de treinador no jogo**? Só os "
+                "números, tá? A gente usa nome + ID pra conferir os "
+                "resultados das corridas e lançar no site.")
+            trainer_id = valid_trainer_id(raw)
+            if trainer_id:
+                data["trainer_id"] = trainer_id
+                break
+            await dm.send("Esse ID não parece certo, é só números. "
+                          "Confere no jogo e manda de novo?")
+
+        # 3) rank Team Trials em letra
+        while True:
+            raw = await _ask(
+                dm, author.id,
+                "**3/6** Qual é o seu **rank no Team Trials**? É o rank "
+                "em letra, tipo **Rank B**, **Rank A**, **Rank S**, "
+                "**Rank SS** ou **Rank UG** — não são os pontos, tá? "
+                "Qualquer rank pode correr, ele só serve pra balancear "
+                "os grupos.")
+            rank = normalize_rank(raw)
+            if rank:
+                data["rank"] = rank
+                break
+            await dm.send("Não entendi esse rank 😵 Manda só a letra, "
+                          "tipo `Rank S` ou `Rank UG`, sem os pontos.")
+
+        # 4) foto opcional
+        while True:
+            raw = await _ask(
+                dm, author.id,
+                "**4/6** Quer mandar um **link de foto de perfil** pro "
+                "seu perfil no site? Cola o link aqui, ou manda "
+                "**pular** pra deixar sem foto. A foto passa por "
+                "aprovação antes de aparecer, tá?")
+            if is_skip(raw):
+                data["photo"] = ""
+                break
+            if raw.lower().startswith(("http://", "https://")) \
+                    and " " not in raw:
+                data["photo"] = raw
+                break
+            await dm.send("Isso não parece um link. Cola o link da foto "
+                          "ou manda **pular**, tá?")
+
+        # 5) bio opcional
+        raw = await _ask(
+            dm, author.id,
+            "**5/6** Quer escrever uma **bio curtinha** pro seu perfil? "
+            "Escreve aqui, ou manda **pular**. A bio também passa por "
+            "aprovação.")
+        data["bio"] = "" if is_skip(raw) else raw[:300]
+
+        # 6) rede social opcional
+        raw = await _ask(
+            dm, author.id,
+            "**6/6** Quer deixar alguma **rede social** no perfil? "
+            "Escreve aqui (ex: @seuusuario), ou manda **pular**.")
+        data["social"] = "" if is_skip(raw) else raw[:200]
+
+        data["when"] = datetime.now(BRASILIA).strftime("%d/%m/%Y %H:%M")
+
+        # confirmação + aceite de regras
+        while True:
+            answer = await _ask(
+                dm, author.id,
+                "Confere se tá tudo certinho, " + apelido + ":\n\n"
+                + registro_summary(data)
+                + "\n\nAo confirmar, você aceita as regras da URB: "
+                "respeitar os outros treinadores e os horários, uma conta "
+                "e uma Uma por corrida, dados verdadeiros, e foto/bio "
+                "sujeitas a aprovação da organização.\n"
+                "Responde **sim** pra confirmar e aceitar, ou **não** "
+                "pra cancelar.")
+            low = answer.strip().lower()
+            if low in ("sim", "s", "confirmo", "aceito", "ok"):
+                break
+            if low in ("não", "nao", "n", "cancelar"):
+                raise RegistroCancelado
+            await dm.send("Responde **sim** pra confirmar ou **não** "
+                          "pra cancelar, tá?")
+    except RegistroCancelado:
+        await dm.send("Registro cancelado, sem problema 💜 Quando quiser, "
+                      "manda **!registro** no servidor de novo.")
+        return
+    except asyncio.TimeoutError:
+        await dm.send("Demorou um pouquinho e o registro expirou 😵 "
+                      "Sem problema: manda **!registro** no servidor "
+                      "quando quiser tentar de novo, tá?")
+        return
+
+    log_channel = await find_registro_log_channel(guild)
+    posted = False
+    if log_channel is not None:
+        try:
+            await log_channel.send(registro_summary(data))
+            posted = True
+        except discord.HTTPException as exc:
+            print(f"[registro] falha ao postar no canal de log: {exc!r}")
+    if posted:
+        await dm.send(
+            "Prontinho, " + apelido + "! 💜 Seu registro foi enviado pra "
+            "organização da URB. Foto e bio passam por aprovação e seu "
+            "perfil aparece no site depois de conferido. Boa sorte na "
+            "pista! 🏇")
+    else:
+        await dm.send(
+            "Seu registro foi preenchido, " + apelido + ", mas ficou "
+            "**pendente**: ainda não achei o canal de log de registros "
+            "no servidor pra entregar pra organização 😵 Guarda esse "
+            "resumo e avisa o Lin, tá?\n\n" + registro_summary(data))
+        try:
+            await ctx.send(
+                "🏇 Registro recebido de "
+                f"`{_esc(data['discord_name'])}` "
+                f"(treinador **{_esc(data['trainer_name'])}**, "
+                f"{data['rank']}), mas ficou pendente de canal de log. "
+                "Lin, confere o canal **registro** da categoria URB ou "
+                "configura o canal de log pra eu entregar os registros "
+                "completos, tá?")
+        except discord.HTTPException:
+            pass
+
+
+@bot.command(name="registro", aliases=["registrar"])
+async def registro(ctx):
+    if ctx.guild is None or not is_urb_guild(ctx.guild):
+        await ctx.send("O registro de treinador da URB é feito no servidor "
+                       "da URB, com **!registro** por lá, tá? 🏇")
+        return
+    if ctx.author.id in registro_tasks:
+        await ctx.send("Você já tem um registro em andamento no DM, "
+                       "treinador 💜 Termina ele por lá, ou manda "
+                       "**!cancelar** pra começar de novo.")
+        return
+    apelido = "Lin" if ctx.author.id == RANE_ID else "treinador"
+    await ctx.send(f"Te chamei no DM, {apelido}! 💜 Responde as "
+                   "perguntinhas por lá pra completar seu registro da URB.")
+    task = asyncio.create_task(run_registro(ctx))
+    registro_tasks[ctx.author.id] = task
+    task.add_done_callback(
+        lambda _t, uid=ctx.author.id: registro_tasks.pop(uid, None))
+
+
+@bot.command(name="cancelar")
+async def cancelar(ctx):
+    task = registro_tasks.get(ctx.author.id)
+    if task is not None and not task.done():
+        task.cancel()
+        if ctx.guild is not None:
+            await ctx.send("Registro cancelado, treinador. Quando quiser, "
+                           "manda **!registro** de novo 💜")
+    elif ctx.guild is not None:
+        await ctx.send("Não tem nenhum registro em andamento pra você "
+                       "cancelar, treinador.")
+
+
+# Task cancelada pelo !cancelar: avisa no DM sem derrubar o bot.
+_orig_run_registro = run_registro
+
+
+async def run_registro_guarded(ctx) -> None:
+    try:
+        await _orig_run_registro(ctx)
+    except asyncio.CancelledError:
+        try:
+            dm = await ctx.author.create_dm()
+            await dm.send("Registro cancelado 💜 Quando quiser, manda "
+                          "**!registro** no servidor de novo.")
+        except discord.HTTPException:
+            pass
+
+
+run_registro = run_registro_guarded
 
 
 @bot.event
@@ -564,7 +925,7 @@ async def ai_reply(message: discord.Message) -> None:
                 {"role": "user",
                  "text": f"[RESULTADOS DE PESQUISA WEB]:\n{results[:1500]}"})
     async with message.channel.typing():
-        text = await ask_ai(channel_id)
+        text = await ask_ai(channel_id, message.guild.id if message.guild else None)
     if text is None:
         # Aviso de erro no máximo 1x/min por canal, pra não virar spam.
         now = time.time()
@@ -583,8 +944,17 @@ async def on_message(message: discord.Message):
     # Ignora a si mesma e outros bots.
     if message.author.bot:
         return
-    # Só conversa em servidor (não em DM), como o listener antigo.
+    # DM: só serve pro fluxo do !registro (as respostas são capturadas
+    # pelo wait_for) e pro !cancelar. Conversa com IA continua no servidor.
     if message.guild is None:
+        content_dm = (message.content or "").strip().lower()
+        if content_dm.startswith("!cancelar"):
+            await bot.process_commands(message)
+        elif content_dm.startswith(("!registro", "!registrar")):
+            await message.channel.send(
+                "O registro de treinador da URB começa no servidor, "
+                "treinador: manda **!registro** por lá que eu te chamo "
+                "aqui no DM 💜")
         return
 
     record(message)  # contexto do canal (últimas ~10 mensagens)

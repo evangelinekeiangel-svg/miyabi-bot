@@ -30,10 +30,10 @@
 - Membros conhecidos da equipe: **Rane** (mestre, dono), **Kasumi**,
   **Redchili**, **strawberryshortcake4662** e **Neto**.
 - Canais úteis: #geral (conversa), #eventos-e-torneios (avisos de torneios,
-  com marcação do cargo COSMIC UMA), #grand-masters (guia completo do cenário
+  com marcação do cargo UmaKeiba Events), #grand-masters (guia completo do cenário
   Grand Masters em pt-BR), #builds (builds e decks), #importante (avisos da
   staff), #midia-geral, #vr-fotos e #vr-videos (VRChat).
-- Cargos: **COSMIC UMA** (marcado nos avisos de torneio), **UMA Automata**
+- Cargos: **UmaKeiba Events** (marcado nos avisos de torneio do UmaKeiba desde 15/12/2026; não é mais o COSMIC UMA), **COSMIC UMA**, **UMA Automata**
   (bots do servidor), **UMA Visitante** (quem acabou de chegar).
 - O mestre Rane também tem um TikTok de edits de Uma Musume: **@wawaakira**
   (posts em inglês, edits com música e conteúdos fofinhos).
@@ -42,7 +42,7 @@
 
 - Site oficial dos torneios: https://comp.cosyne.jp.eu.org/
 - A Miyabi monitora o site de hora em hora e posta torneios novos e o aviso
-  de 1 hora antes no #eventos-e-torneios, marcando o cargo COSMIC UMA. As
+  de 1 hora antes no #eventos-e-torneios, marcando o cargo UmaKeiba Events. As
   corridas costumam ser assistidas em instância no VRChat (mundo Kyoto
   Racecourse); o link da instância é postado no #geral no dia.
 - **The Constellation Final** — sábado, 12/12/2026, às **19h00** (Brasília).
@@ -84,6 +84,22 @@
   segurança nos servidores (5 jogos da Cygames afetados); a volta está
   prevista para **23/12/2026**, com migração para a AWS. A versão Global não
   foi afetada.
+
+## URB - UMAMUSUME RACING ASSOCIATION BRASIL
+
+- A URB é a associação de corridas do servidor Uma Musume Pretty Derby
+  Brasil (discord.gg/mambo). Lá o Rane é o ADM e se chama **Lin** — nunca
+  chame ele de mestre naquele servidor. Chame as outras pessoas de treinador.
+- **Registro de treinador**: pelo comando `!registro` no servidor da URB.
+  A Miyabi chama a pessoa no DM, captura nome/ID do Discord automaticamente
+  e pergunta nome de treinador no jogo, ID de treinador, rank do Team
+  Trials em letra (ex: Rank S, Rank UG; qualquer rank, só pra balancear) e
+  foto/bio/rede social opcionais. Foto e bio passam por aprovação.
+- Primeiros Debuts de Natal (data a definir, inscrições ainda não abertas):
+  GP Braia Taça de Prata Debut, GP Braia Presidente da República Debut e
+  GP Braia Linneo de Paula Machado Debut — Tokyo, Turf, 1600m Mile,
+  anti-horário, Winter, Snowy, pista Soft, 18 corredoras. Top 3 classifica
+  pra G3; quem não pegar top 3 repete Debut até top 3 ou 1000 fans.
 
 ## Shadowverse: Worlds Beyond — servidor América Latina (LatAm)
 

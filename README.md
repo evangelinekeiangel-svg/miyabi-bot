@@ -18,6 +18,17 @@ e horários de eventos — sempre em horário de Brasília.
 
 - **Comandos** (`!ajuda`, `!guia`, `!pvp`, `!tier`, `!build`): respostas
   prontas, instantâneas, **sem gastar cota de IA**.
+- **Registro de treinador da URB** (`!registro` / `!registrar`, no servidor
+  Uma Musume Pretty Derby Brasil): a Miyabi captura nome e ID do Discord
+  automaticamente e faz as perguntas por DM, uma por vez — nome de treinador
+  no jogo, ID de treinador (só números), rank do Team Trials em letra
+  (ex: Rank S, Rank UG; qualquer rank), foto/bio/rede social opcionais
+  (ou `pular`) e confirmação com aceite das regras. `!cancelar` encerra;
+  cada pergunta expira em 5 minutos. O resumo confirmado é postado no canal
+  de log de registros (variável `URB_REGISTRO_LOG_CHANNEL_ID`, ou o canal
+  ✨┃registro da categoria URB), de onde a organização lança na planilha
+  privada do ADM e no site. Nesse servidor o Rane é o ADM **Lin** e nunca é
+  chamado de mestre; os demais são chamados de treinador. Nunca pede senha.
 - **Conversa com IA**: quando alguém marca **@Miyabi**, chama pelo nome
   (**Miyabi** ou **Miya**, em qualquer posição da mensagem), responde a uma
   mensagem dela, ou usa `!miyabi <texto>`. Ela responde como reply, com
@@ -55,6 +66,7 @@ e horários de eventos — sempre em horário de Brasília.
 | `GEMINI_MODEL` | não | Padrão `gemini-2.0-flash`. Troque se o Google mudar os modelos da camada gratuita |
 | `AI_DAILY_LIMIT` | não | Teto de chamadas de IA/dia (padrão 300) |
 | `AI_COOLDOWN` | não | Segundos entre respostas por usuário (padrão 5) |
+| `URB_REGISTRO_LOG_CHANNEL_ID` | não | Canal de log dos registros da URB. Sem ela, usa o canal ✨┃registro da categoria URB |
 
 ## Como colocar no ar
 
