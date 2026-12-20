@@ -24,12 +24,14 @@ e horários de eventos — sempre em horário de Brasília.
   DM): a Miyabi captura nome e ID do Discord
   automaticamente e faz as perguntas por DM, uma por vez — nome de treinador
   no jogo, ID de treinador (só números), rank do Team Trials em letra
-  (ex: Rank S, Rank UG; qualquer rank), Uma favorita, cor do cartão de
+  (ex: Rank S, Rank UG; qualquer rank), Uma favorita, tipo de imagem do cartão
+  (personagem, carta, chibi ou foto de perfil), cor do cartão de
   treinador (verde, roxo, amarelo, azul, rosa, vermelho, preto ou branco),
   especialização de estilo (Front Runner, Pace Chaser, Late Surger ou
   End Closer) e distância (Sprint, Mile, Medium ou Long), foto,
   bio/comentário e rede social opcionais (ou `pular`) e confirmação com
-  aceite das regras. O resumo inclui Uma favorita, cor do cartão,
+  aceite das regras. O resumo inclui Uma favorita, tipo de imagem do cartão,
+  cor do cartão,
   especialização (estilo e distância) e bio/comentário. `!cancelar` encerra;
   cada pergunta expira em 5 minutos. O resumo confirmado é postado no canal
   de log de registros (variável `URB_REGISTRO_LOG_CHANNEL_ID`, ou o canal

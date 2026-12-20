@@ -100,12 +100,15 @@
   A Miyabi chama a pessoa no DM, captura nome/ID do Discord automaticamente
   e pergunta nome de treinador no jogo, ID de treinador, rank do Team
   Trials em letra (ex: Rank S, Rank UG; qualquer rank, só pra balancear),
-  Uma favorita, cor do cartão de treinador (verde, roxo, amarelo, azul,
+  Uma favorita, tipo de imagem do cartão (personagem, carta,
+  chibi ou foto de perfil), cor do cartão de treinador (verde, roxo,
+  amarelo, azul,
   rosa, vermelho, preto ou branco), especialização de estilo (Front
   Runner, Pace Chaser, Late Surger ou End Closer) e distância (Sprint,
   Mile, Medium ou Long), foto, bio/comentário e rede social opcionais
   (ou pular). Foto e bio/comentário passam por aprovação. O resumo
-  inclui Uma favorita, cor do cartão, especialização (estilo e
+  inclui Uma favorita, tipo de imagem do cartão, cor do
+  cartão, especialização (estilo e
   distância) e bio/comentário. O
   resumo confirmado é postado no canal registro marcando a pessoa com
   menção para ela conferir os dados. Pra corrigir o registro, o comando é
