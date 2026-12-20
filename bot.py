@@ -84,6 +84,9 @@ URB_REGISTRO_REDIRECT_TEXT = (
     "**!registro** lá 🏇 " + URB_REGISTRO_CHANNEL_URL)
 URB_REGISTRO_LOG_CHANNEL_ID = os.environ.get(
     "URB_REGISTRO_LOG_CHANNEL_ID", "").strip()
+# Cargo dado automaticamente a quem confirma registro/correção na URB.
+URB_MEMBRO_INSCRITO_ROLE_ID = int(os.environ.get(
+    "URB_MEMBRO_INSCRITO_ROLE_ID", "1583990764659286026"))
 # Canal races-registros da URB: único canal de inscrição nas corridas.
 # Inscrições Debut ainda fechadas; abrir com URB_INSCRICOES_ABERTAS=true.
 URB_INSCRICAO_CHANNEL_ID = 1583998029424238602
@@ -116,7 +119,7 @@ NAME_CALL = re.compile(r"\bmiyabi\b|\bmiya\b", re.IGNORECASE)
 COMMAND_PREFIXES = ("!ajuda", "!help", "!guia", "!grandmasters",
                     "!grand-masters", "!pvp", "!tier", "!build",
                     "!imagem", "!desenha", "!pesquisa", "!busca",
-                    "!registro", "!registrar", "!corrigir",
+                    "!registro", "!registrar", "!corrigir", "!verificar",
                     "!inscricao", "!inscrição", "!daily", "!torcida",
                     "!pontos", "!cancelar")
 
@@ -145,6 +148,8 @@ HELP_TEXT = (
     "• **!registro** — registro de treinador da URB, só no canal registro "
     "da URB (eu te chamo no DM) 🏇\n"
     "• **!corrigir** — corrigir seu registro da URB, no canal registro\n"
+    "• **!verificar** — confere se seu registro da URB completou, no "
+    "canal registro\n"
     "• **!inscricao** — inscrição nas corridas da URB, só no canal "
     "races-registros (ainda não abriu)\n"
     "• **!daily** / **!torcida @pessoa** / **!pontos** — torcida com "
@@ -167,6 +172,8 @@ URB_HELP_TEXT = (
     "• **!registro** — registro de treinador da URB, só no canal registro "
     "da URB (eu te chamo no DM) 🏇\n"
     "• **!corrigir** — corrigir seu registro, no canal registro\n"
+    "• **!verificar** — confere se seu registro completou, no canal "
+    "registro\n"
     "• **!inscricao** — inscrição nas corridas, só no canal "
     "races-registros (ainda não abriu, data a definir)\n"
     "• **!daily** — +100 pontos de torcedor uma vez por dia, no canal "
@@ -335,7 +342,11 @@ códigos, endereço, telefone ou qualquer dado privado. Se pedirem, recuse com e
 você chama ela no DM e pergunta nome de treinador no jogo, ID \
 de treinador no jogo e rank do Team Trials em letra. Nome e ID do Discord são \
 pegos automaticamente. Para corrigir o registro, o comando é !corrigir, \
-também só no canal registro. A inscrição nas corridas Debut ainda não \
+também só no canal registro. Se o registro não completar (expirou, \
+cancelou, DM fechado ou erro), o bot avisa no canal registro marcando a \
+pessoa e pede pra refazer com !registro ou corrigir com !corrigir, sem \
+expor dados parciais. Pra conferir se o registro completou, o comando é \
+!verificar, também só no canal registro. A inscrição nas corridas Debut ainda não \
 abriu (data a definir): quando abrir, será pelo comando !inscricao, só no \
 canal races-registros da URB \
 (https://discord.com/channels/1384368750429470780/1583998029424238602), \
@@ -711,6 +722,34 @@ registro_tasks: dict[int, asyncio.Task] = {}  # user_id -> fluxo em andamento
 # Anti-duplicado simples, só nesta sessão do bot (sem banco): quem já
 # confirmou um registro e confirmar de novo vira atualização/correção.
 registro_confirmados_sessao: set[int] = set()
+# user_id -> "registro" | "corrigir" | "inscricao" (fluxo aberto no DM)
+registro_task_modos: dict[int, str] = {}
+
+
+async def _avisar_registro_incompleto(ctx, motivo: str) -> None:
+    """Posta no canal registro marcando a pessoa que o registro não
+    completou e pedindo pra refazer/corrigir. Nunca expõe dado parcial."""
+    channel = ctx.channel
+    if getattr(channel, "id", None) != URB_REGISTRO_DEFAULT_CHANNEL_ID:
+        channel = bot.get_channel(URB_REGISTRO_DEFAULT_CHANNEL_ID)
+        if channel is None:
+            try:
+                channel = await bot.fetch_channel(
+                    URB_REGISTRO_DEFAULT_CHANNEL_ID)
+            except discord.HTTPException:
+                channel = ctx.channel
+    try:
+        await channel.send(
+            f"<@{ctx.author.id}>, seu registro **não completou** "
+            f"({motivo}) 😵 Nenhum dado parcial foi salvo, tá? "
+            "Manda **!registro** aqui pra refazer, ou **!corrigir** se "
+            "você já tinha registro e quer corrigir. Se o DM não "
+            "chegar, libera mensagens diretas de membros do servidor "
+            "nas configurações de privacidade e tenta de novo 💜",
+            allowed_mentions=discord.AllowedMentions(
+                users=True, roles=False, everyone=False))
+    except discord.HTTPException as exc:
+        print(f"[registro] falha ao avisar incompleto: {exc!r}")
 
 _SKIP_WORDS = {"pular", "skip", "não", "nao", "n", "-", "nenhum", "nenhuma"}
 _RANK_RE = re.compile(r"^(?:rank\s*)?([a-z]{1,3}\+?\d{0,2})$", re.IGNORECASE)
@@ -804,6 +843,23 @@ class RegistroCancelado(Exception):
     pass
 
 
+async def _dar_cargo_membro_urb(guild, author) -> bool:
+    """Dá o cargo Membro URB inscrito; sem permissão, só registra no log."""
+    try:
+        role = guild.get_role(URB_MEMBRO_INSCRITO_ROLE_ID)
+        if role is None:
+            role = await guild.fetch_role(URB_MEMBRO_INSCRITO_ROLE_ID)
+        member = author if isinstance(author, discord.Member) else None
+        if member is None:
+            member = guild.get_member(author.id) or await guild.fetch_member(author.id)
+        if role not in member.roles:
+            await member.add_roles(role, reason="Registro de treinador URB confirmado")
+        return True
+    except Exception as exc:  # sem permissão, cargo acima do bot, etc.
+        print(f"[registro] não consegui dar cargo Membro URB inscrito: {exc!r}")
+        return False
+
+
 async def _ask(dm: discord.DMChannel, author_id: int, question: str) -> str:
     """Pergunta no DM e espera a resposta; !cancelar e timeout encerram."""
     await dm.send(question)
@@ -843,10 +899,13 @@ async def run_registro(ctx, modo: str = "registro") -> None:
             "manda **!cancelar** a qualquer momento. Nunca vou te pedir "
             "senha, tá?")
     except discord.Forbidden:
-        await ctx.send(
-            f"{apelido}, tentei te chamar no DM mas suas mensagens diretas "
-            "estão fechadas 😵 Libera o DM de membros do servidor e manda "
-            "**!registro** de novo, tá?")
+        await _avisar_registro_incompleto(
+            ctx, "não consegui te chamar no DM, suas mensagens diretas "
+                 "estão fechadas")
+        return
+    except discord.HTTPException as exc:
+        print(f"[registro] erro ao abrir DM: {exc!r}")
+        await _avisar_registro_incompleto(ctx, "deu um erro no caminho")
         return
 
     data = {
@@ -952,14 +1011,30 @@ async def run_registro(ctx, modo: str = "registro") -> None:
             await dm.send("Responde **sim** pra confirmar ou **não** "
                           "pra cancelar, tá?")
     except RegistroCancelado:
-        await dm.send("Registro cancelado, sem problema 💜 Quando quiser, "
-                      "manda **!registro** ou **!corrigir** no canal registro da URB de novo.")
+        try:
+            await dm.send("Registro cancelado, sem problema 💜 Quando "
+                          "quiser, manda **!registro** ou **!corrigir** "
+                          "no canal registro da URB de novo.")
+        except discord.HTTPException:
+            pass
+        await _avisar_registro_incompleto(ctx, "foi cancelado")
         return
     except asyncio.TimeoutError:
-        await dm.send("Demorou um pouquinho e o registro expirou 😵 "
-                      "Sem problema: manda **!registro** ou **!corrigir** "
-                      "no canal registro da URB quando quiser tentar de "
-                      "novo, tá?")
+        try:
+            await dm.send("Demorou um pouquinho e o registro expirou 😵 "
+                          "Sem problema: manda **!registro** ou "
+                          "**!corrigir** no canal registro da URB quando "
+                          "quiser tentar de novo, tá?")
+        except discord.HTTPException:
+            pass
+        await _avisar_registro_incompleto(
+            ctx, "expirou por demora nas respostas")
+        return
+    except asyncio.CancelledError:
+        raise  # !cancelar no canal: quem avisa é o run_registro_guarded
+    except Exception as exc:  # DM fechou no meio, erro de rede etc.
+        print(f"[registro] erro no fluxo: {exc!r}")
+        await _avisar_registro_incompleto(ctx, "deu um erro no caminho")
         return
 
     if modo == "corrigir":
@@ -969,6 +1044,7 @@ async def run_registro(ctx, modo: str = "registro") -> None:
     else:
         kind = "novo"
     registro_confirmados_sessao.add(author.id)
+    await _dar_cargo_membro_urb(guild, author)
     log_channel = await find_registro_log_channel(guild)
     posted = False
     if log_channel is not None:
@@ -1015,9 +1091,13 @@ async def _start_registro(ctx, modo: str) -> None:
         await ctx.send(URB_REGISTRO_REDIRECT_TEXT)
         return
     if ctx.author.id in registro_tasks:
-        await ctx.send("Você já tem um registro em andamento no DM, "
-                       "treinador 💜 Termina ele por lá, ou manda "
-                       "**!cancelar** pra começar de novo.")
+        await ctx.send(
+            f"<@{ctx.author.id}>, você já tem um registro em andamento "
+            "no DM, treinador 💜 Responde as perguntinhas por lá até "
+            "confirmar com **sim**, ou manda **!cancelar** e depois "
+            "**!registro** de novo pra refazer do zero.",
+            allowed_mentions=discord.AllowedMentions(
+                users=True, roles=False, everyone=False))
         return
     apelido = (ctx.author.display_name
                if ctx.author.display_name.strip().lower() in ("lin", "rane")
@@ -1028,8 +1108,11 @@ async def _start_registro(ctx, modo: str) -> None:
                    + " seu registro da URB.")
     task = asyncio.create_task(run_registro(ctx, modo))
     registro_tasks[ctx.author.id] = task
+    registro_task_modos[ctx.author.id] = modo
     task.add_done_callback(
-        lambda _t, uid=ctx.author.id: registro_tasks.pop(uid, None))
+        lambda _t, uid=ctx.author.id: (
+            registro_tasks.pop(uid, None),
+            registro_task_modos.pop(uid, None)))
 
 
 @bot.command(name="registro", aliases=["registrar"])
@@ -1040,6 +1123,49 @@ async def registro(ctx):
 @bot.command(name="corrigir")
 async def corrigir(ctx):
     await _start_registro(ctx, "corrigir")
+
+
+@bot.command(name="verificar")
+async def verificar(ctx):
+    """Confere o registro da pessoa nesta sessão do bot (memória RAM).
+
+    Só no canal registro: responde marcando a pessoa se há fluxo
+    aberto no DM, registro confirmado nesta sessão, ou nenhum
+    registro encontrado (aí pede !registro)."""
+    if (ctx.guild is None or not is_urb_guild(ctx.guild)
+            or ctx.channel.id != URB_REGISTRO_DEFAULT_CHANNEL_ID):
+        await ctx.send(URB_REGISTRO_REDIRECT_TEXT)
+        return
+    uid = ctx.author.id
+    mention = discord.AllowedMentions(
+        users=True, roles=False, everyone=False)
+    task = registro_tasks.get(uid)
+    if task is not None and not task.done():
+        modo = registro_task_modos.get(uid, "registro")
+        o_que = ("uma inscrição" if modo == "inscricao"
+                 else "uma correção de registro" if modo == "corrigir"
+                 else "um registro")
+        await ctx.send(
+            f"<@{uid}>, você tem {o_que} **em andamento no DM**, "
+            "treinador 💜 Responde as perguntinhas por lá até confirmar "
+            "com **sim**. Se travou, manda **!cancelar** e depois "
+            "**!registro** aqui pra refazer.",
+            allowed_mentions=mention)
+    elif uid in registro_confirmados_sessao:
+        await ctx.send(
+            f"<@{uid}>, seu registro tá **confirmado** nesta sessão "
+            "do bot, treinador 💜 Se algum dado tiver errado, manda "
+            "**!corrigir** aqui que a gente ajeita.",
+            allowed_mentions=mention)
+    else:
+        await ctx.send(
+            f"<@{uid}>, não achei nenhum registro seu **nesta sessão "
+            "do bot**, treinador 😵 Manda **!registro** aqui e "
+            "responde as perguntinhas no DM até confirmar com **sim**. "
+            "(Se você já se registrou antes e o bot reiniciou depois, "
+            "minha memória da sessão zera: vale o resumo postado aqui "
+            "no canal e seu perfil no site.)",
+            allowed_mentions=mention)
 
 
 async def run_inscricao(ctx) -> None:
@@ -1151,8 +1277,11 @@ async def inscricao(ctx):
                    "perguntinhas por lá pra completar sua inscrição.")
     task = asyncio.create_task(run_inscricao(ctx))
     registro_tasks[ctx.author.id] = task
+    registro_task_modos[ctx.author.id] = "inscricao"
     task.add_done_callback(
-        lambda _t, uid=ctx.author.id: registro_tasks.pop(uid, None))
+        lambda _t, uid=ctx.author.id: (
+            registro_tasks.pop(uid, None),
+            registro_task_modos.pop(uid, None)))
 
 
 # ------------------------------------------- torcida com pontos (URB)
@@ -1259,10 +1388,13 @@ async def pontos_cmd(ctx):
 async def cancelar(ctx):
     task = registro_tasks.get(ctx.author.id)
     if task is not None and not task.done():
+        modo = registro_task_modos.get(ctx.author.id, "registro")
         task.cancel()
-        if ctx.guild is not None:
-            await ctx.send("Registro cancelado, treinador. Quando quiser, "
-                           "manda **!registro** de novo 💜")
+        # Registro/correção: quem avisa no canal registro marcando a
+        # pessoa é o run_registro_guarded. Aqui só o fluxo de inscrição.
+        if ctx.guild is not None and modo == "inscricao":
+            await ctx.send("Inscrição cancelada, treinador. Quando "
+                           "quiser, manda **!inscricao** de novo 💜")
     elif ctx.guild is not None:
         await ctx.send("Não tem nenhum registro em andamento pra você "
                        "cancelar, treinador.")
@@ -1282,6 +1414,7 @@ async def run_registro_guarded(ctx, modo: str = "registro") -> None:
                           "**!registro** no canal registro da URB de novo.")
         except discord.HTTPException:
             pass
+        await _avisar_registro_incompleto(ctx, "foi cancelado")
 
 
 run_registro = run_registro_guarded

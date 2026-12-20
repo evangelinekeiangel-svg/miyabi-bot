@@ -105,7 +105,15 @@
   menção para ela conferir os dados. Pra corrigir o registro, o comando é
   `!corrigir`, também só no canal registro: mesmo fluxo por DM, resumo
   postado como correção marcando a pessoa. Se a pessoa confirmar um
-  registro de novo, o resumo sai como atualização.
+  registro de novo, o resumo sai como atualização. Ao confirmar
+  registro/correção, a pessoa ganha automaticamente o cargo **Membro URB
+  inscrito**. Se o registro não
+  completar (expirou, cancelou, DM fechado ou erro), a Miyabi avisa no
+  canal registro marcando a pessoa e pede pra refazer com `!registro` ou
+  corrigir com `!corrigir`, sem expor dados parciais. Pra conferir se o
+  registro completou, o comando é `!verificar`, também só no canal
+  registro (a memória é só da sessão do bot: se ele reiniciou, pode não
+  achar registro antigo; vale o resumo no canal e o perfil no site).
 - **Inscrição nas corridas**: pelo comando `!inscricao`, só no canal
   races-registros da URB
   (https://discord.com/channels/1384368750429470780/1583998029424238602).

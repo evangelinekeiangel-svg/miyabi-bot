@@ -41,6 +41,25 @@ e horários de eventos — sempre em horário de Brasília.
   a pessoa. Anti-duplicado simples em memória de sessão (sem banco): se a
   mesma pessoa confirmar um registro de novo na mesma sessão do bot, o
   resumo sai como **atualização de registro** em vez de novo registro.
+  Ao confirmar registro/correção, o bot dá automaticamente o cargo
+  **Membro URB inscrito** (id `1583990764659286026`, variável
+  `URB_MEMBRO_INSCRITO_ROLE_ID`); se faltar permissão ou o cargo estiver
+  acima do bot, ele só registra a falha no log e segue o fluxo.
+  **Registro incompleto**: se o fluxo expirar (5 min sem resposta numa
+  pergunta), for cancelado (`!cancelar` ou responder não na confirmação),
+  o DM estiver fechado ou der algum erro no caminho, o bot posta no canal
+  registro **marcando a pessoa**, explicando que o registro não completou
+  e pedindo pra refazer com `!registro` ou corrigir com `!corrigir` —
+  sem expor nenhum dado parcial. Se a pessoa mandar `!registro` tendo um
+  fluxo já aberto, o bot avisa marcando ela pra responder o DM ou mandar
+  `!cancelar` e refazer. `!verificar`, também só no canal registro,
+  responde marcando a pessoa: fluxo aberto no DM, registro confirmado
+  nesta sessão, ou nenhum registro encontrado (pedindo `!registro`).
+  **Limitação**: confirmados, fluxo aberto e anti-duplicado vivem só em
+  **memória RAM da sessão** do bot — reiniciou o bot, a memória zera e o
+  `!verificar` pode dizer que não achou registro de quem já se registrou
+  antes; nesse caso vale o resumo postado no canal registro e o perfil
+  no site.
 - **Inscrição nas corridas da URB** (`!inscricao` / `!inscrição`, só no
   canal races-registros, https://discord.com/channels/1384368750429470780/1583998029424238602;
   fora dele o bot só orienta a usar lá): as inscrições Debut **ainda não
@@ -100,6 +119,7 @@ e horários de eventos — sempre em horário de Brasília.
 | `AI_COOLDOWN` | não | Segundos entre respostas por usuário (padrão 5) |
 | `URB_REGISTRO_LOG_CHANNEL_ID` | não | Canal de log dos registros da URB. Sem ela, usa o canal ✨┃registro da categoria URB |
 | `URB_INSCRICOES_ABERTAS` | não | `true` abre o `!inscricao` no canal races-registros. Padrão `false` (inscrições Debut fechadas) |
+| `URB_MEMBRO_INSCRITO_ROLE_ID` | não | Cargo dado ao confirmar registro/correção URB. Padrão `1583990764659286026` (Membro URB inscrito) |
 
 ## Como colocar no ar
 
