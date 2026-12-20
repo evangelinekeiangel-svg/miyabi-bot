@@ -75,8 +75,8 @@ AI_DAILY_LIMIT = int(os.environ.get("AI_DAILY_LIMIT", "300"))
 AI_COOLDOWN = float(os.environ.get("AI_COOLDOWN", "5"))
 AI_PER_MINUTE_LIMIT = 12  # abaixo do limite típico da camada gratuita (~15/min)
 # Latência: tetos curtos para a pessoa nunca ficar ~1min esperando.
-GEMINI_TIMEOUT = float(os.environ.get("GEMINI_TIMEOUT", "10"))
-GROQ_TIMEOUT = float(os.environ.get("GROQ_TIMEOUT", "8"))
+GEMINI_TIMEOUT = float(os.environ.get("GEMINI_TIMEOUT", "6"))
+GROQ_TIMEOUT = float(os.environ.get("GROQ_TIMEOUT", "6"))
 SEARCH_TIMEOUT = float(os.environ.get("SEARCH_TIMEOUT", "6"))
 AI_MAX_CONCURRENT = int(os.environ.get("AI_MAX_CONCURRENT", "3"))
 GEMINI_CIRCUIT_SECONDS = 180  # após falha, vai direto pro Groq por 3 min
@@ -1883,6 +1883,8 @@ def greeting_reply(message: discord.Message) -> str | None:
 
 async def ai_reply(message: discord.Message,
                    already_searched: bool = False) -> None:
+    if is_urb_guild(message.guild):
+        return  # IA só no Cosmos, URB só comandos
     channel_id = message.channel.id
     if not GEMINI_API_KEY and not GROQ_API_KEY:
         await message.reply(no_brain_text(message.guild), mention_author=False)
@@ -1907,7 +1909,7 @@ async def ai_reply(message: discord.Message,
     lock = _channel_locks.setdefault(channel_id, asyncio.Lock())
     async with lock:
         try:
-            await asyncio.wait_for(_ai_semaphore.acquire(), timeout=25)
+            await asyncio.wait_for(_ai_semaphore.acquire(), timeout=8)
         except asyncio.TimeoutError:
             try:
                 await message.add_reaction("⏳")
