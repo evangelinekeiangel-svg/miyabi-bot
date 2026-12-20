@@ -113,10 +113,11 @@
   enquanto a Miyabi avisa isso, lembra que precisa estar registrado com
   `!registro` no canal registro e que, quando abrir, a inscrição será ali
   escolhendo a trainee.
-- **Torcida com pontos**: só no canal daily-e-apostas da URB
+- **Torcida com pontos**: só no canal daily-e-torcida da URB
   (https://discord.com/channels/1384368750429470780/1583999031888056340).
-  `!daily` dá +100 pontos de torcedor uma vez por dia, `!torcida <nome>`
-  registra o favorito pra próxima corrida sem custo e `!pontos` mostra o
+  `!daily` dá +100 pontos de torcedor uma vez por dia, `!torcida @pessoa`
+  registra o favorito mencionando a pessoa treinadora registrada, pra
+  cruzar com o site, sem custo; sem menção, pede pra mencionar e `!pontos` mostra o
   saldo da sessão. Sem apostas, sem moeda e sem perder pontos: pontos são
   só ranking de torcida, não valem dinheiro e nunca são apostados.
 - Primeiros Debuts de Natal (data a definir, inscrições ainda não abertas):
