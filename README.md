@@ -80,6 +80,12 @@ e horários de eventos — sempre em horário de Brasília.
   texto sem menção pede pra mencionar a pessoa e `!pontos` mostra o saldo. Pontos são só ranking de torcida, não
   valem dinheiro e nunca são apostados. Estado em RAM (saldo da sessão):
   reiniciou o bot, zerou.
+- **Pesquisa dos Debuts da URB**: na mensagem da pesquisa no canal
+  noticias (canal `1583979745379623043`, mensagem
+  `1584003288595173498`), só ficam as reações **1️⃣, 2️⃣ e 3️⃣**. Se
+  alguém reagir com qualquer outro emoji, o bot remove a reação dessa
+  pessoa automaticamente. Os IDs podem ser trocados pelas variáveis
+  `URB_PESQUISA_DEBUT_CHANNEL_ID` e `URB_PESQUISA_DEBUT_MESSAGE_ID`.
 - **Conversa com IA**: quando alguém marca **@Miyabi**, chama pelo nome
   (**Miyabi** ou **Miya**, em qualquer posição da mensagem), responde a uma
   mensagem dela, ou usa `!miyabi <texto>`. Ela responde como reply, com
@@ -120,6 +126,8 @@ e horários de eventos — sempre em horário de Brasília.
 | `URB_REGISTRO_LOG_CHANNEL_ID` | não | Canal de log dos registros da URB. Sem ela, usa o canal ✨┃registro da categoria URB |
 | `URB_INSCRICOES_ABERTAS` | não | `true` abre o `!inscricao` no canal races-registros. Padrão `false` (inscrições Debut fechadas) |
 | `URB_MEMBRO_INSCRITO_ROLE_ID` | não | Cargo dado ao confirmar registro/correção URB. Padrão `1583990764659286026` (Membro URB inscrito) |
+| `URB_PESQUISA_DEBUT_CHANNEL_ID` | não | Canal da pesquisa dos Debuts URB. Padrão `1583979745379623043` (noticias) |
+| `URB_PESQUISA_DEBUT_MESSAGE_ID` | não | Mensagem da pesquisa dos Debuts URB; reações fora de 1️⃣/2️⃣/3️⃣ são removidas. Padrão `1584003288595173498` |
 
 ## Como colocar no ar
 

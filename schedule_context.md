@@ -128,6 +128,9 @@
   cruzar com o site, sem custo; sem menção, pede pra mencionar e `!pontos` mostra o
   saldo da sessão. Sem apostas, sem moeda e sem perder pontos: pontos são
   só ranking de torcida, não valem dinheiro e nunca são apostados.
+- **Pesquisa dos Debuts**: no canal noticias da URB, a votação é só com
+  as reações 1️⃣, 2️⃣ e 3️⃣. Qualquer outra reação na mensagem da
+  pesquisa é removida automaticamente pela Miyabi.
 - Primeiros Debuts de Natal (data a definir, inscrições ainda não abertas):
   GP Braia Taça de Prata Debut, GP Braia Presidente da República Debut e
   GP Braia Linneo de Paula Machado Debut — Tokyo, Turf, 1600m Mile,

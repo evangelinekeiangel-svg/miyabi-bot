@@ -20,6 +20,11 @@ Variáveis de ambiente (Railway > Variables):
                     opcional; canal de log dos registros de treinador da
                     URB (!registro). Sem ela, o bot procura um canal
                     chamado urb-registros no servidor.
+  URB_PESQUISA_DEBUT_MESSAGE_ID
+                    opcional; mensagem da pesquisa dos Debuts da URB.
+                    Reações diferentes de 1️⃣, 2️⃣ e 3️⃣ são removidas.
+  URB_PESQUISA_DEBUT_CHANNEL_ID
+                    opcional; canal da pesquisa dos Debuts da URB.
 
 Conhecimento editável: schedule_context.md, ao lado deste arquivo. O bot relê
 o arquivo quando ele muda, sem precisar reiniciar.
@@ -107,6 +112,13 @@ URB_TORCIDA_REDIRECT_TEXT = (
     "manda **!daily**, **!torcida @pessoa** ou **!pontos** lá 💜 "
     + URB_TORCIDA_CHANNEL_URL)
 TORCIDA_DAILY_PONTOS = 100
+# Pesquisa dos Debuts no canal noticias da URB: só os votos 1️⃣/2️⃣/3️⃣
+# ficam; qualquer outra reação de usuário é removida pelo bot.
+URB_PESQUISA_DEBUT_CHANNEL_ID = int(os.environ.get(
+    "URB_PESQUISA_DEBUT_CHANNEL_ID", "1583979745379623043"))
+URB_PESQUISA_DEBUT_MESSAGE_ID = int(os.environ.get(
+    "URB_PESQUISA_DEBUT_MESSAGE_ID", "1584003288595173498"))
+URB_PESQUISA_DEBUT_REACOES_PERMITIDAS = frozenset({"1️⃣", "2️⃣", "3️⃣"})
 REGISTRO_TIMEOUT = 300  # segundos por pergunta do !registro (5 min)
 MAX_REPLY_LEN = 1900  # limite do Discord é 2000; margem de segurança
 HISTORY_LEN = 10  # mensagens de contexto por canal
@@ -711,7 +723,18 @@ async def send_generated_image(message: discord.Message, prompt: str) -> None:
 # ------------------------------------------------------------------- bot
 intents = discord.Intents.default()
 intents.message_content = True  # precisa estar ligado no Developer Portal
+intents.guild_reactions = True  # proteção da pesquisa dos Debuts da URB
 bot = commands.Bot(command_prefix="!", intents=intents, help_command=None)
+
+
+def _reacao_pesquisa_debut_permitida(emoji) -> bool:
+    """Aceita somente os keycaps 1/2/3, com ou sem variation selector."""
+    texto = str(emoji).replace("\ufe0f", "")
+    permitidas = {
+        reacao.replace("\ufe0f", "")
+        for reacao in URB_PESQUISA_DEBUT_REACOES_PERMITIDAS
+    }
+    return texto in permitidas
 
 # ------------------------------------------- registro de treinador (URB)
 # !registro só no canal registro da URB: captura nome/ID do Discord automaticamente
@@ -1428,6 +1451,41 @@ async def on_ready():
         status=discord.Status.online,
         activity=discord.Game(name="Uma Musume Pretty Derby"),
     )
+
+
+@bot.event
+async def on_raw_reaction_add(payload: discord.RawReactionActionEvent):
+    """Na pesquisa dos Debuts, mantém só 1️⃣, 2️⃣ e 3️⃣.
+
+    Usa o evento raw para funcionar mesmo se a mensagem não estiver no
+    cache (por exemplo, logo depois de o bot reiniciar).
+    """
+    if (payload.guild_id != URB_GUILD_ID
+            or payload.channel_id != URB_PESQUISA_DEBUT_CHANNEL_ID
+            or payload.message_id != URB_PESQUISA_DEBUT_MESSAGE_ID
+            or _reacao_pesquisa_debut_permitida(payload.emoji)
+            or (bot.user is not None and payload.user_id == bot.user.id)):
+        return
+
+    try:
+        channel = bot.get_channel(payload.channel_id)
+        if channel is None:
+            channel = await bot.fetch_channel(payload.channel_id)
+        message = await channel.fetch_message(payload.message_id)
+
+        member = payload.member
+        if member is None:
+            guild = bot.get_guild(payload.guild_id)
+            if guild is None:
+                guild = await bot.fetch_guild(payload.guild_id)
+            member = guild.get_member(payload.user_id)
+            if member is None:
+                member = await guild.fetch_member(payload.user_id)
+
+        await message.remove_reaction(payload.emoji, member)
+    except (discord.HTTPException, AttributeError) as exc:
+        print("[urb-pesquisa] não consegui remover reação fora da "
+              f"pesquisa: {type(exc).__name__}: {exc}")
 
 
 @bot.command(name="ajuda", aliases=["help"])
