@@ -796,6 +796,65 @@ def is_skip(text: str) -> bool:
     return text.strip().lower() in _SKIP_WORDS
 
 
+CARD_COLORS = ("verde", "roxo", "amarelo", "azul", "rosa", "vermelho",
+               "preto", "branco")
+_CARD_COLOR_ALIASES = {
+    "roxa": "roxo",
+    "amarela": "amarelo",
+    "vermelha": "vermelho",
+    "preta": "preto",
+    "branca": "branco",
+}
+
+
+def normalize_card_color(text: str) -> str | None:
+    """Cor do cartão de treinador, só entre as opções oferecidas."""
+    color = text.strip().lower().strip(" .!💜🏇")
+    color = _CARD_COLOR_ALIASES.get(color, color)
+    return color if color in CARD_COLORS else None
+
+
+SPECIALTY_STYLES = ("Front Runner", "Pace Chaser", "Late Surger",
+                    "End Closer")
+_SPECIALTY_STYLE_ALIASES = {
+    "front": "Front Runner",
+    "front runner": "Front Runner",
+    "frontrunner": "Front Runner",
+    "pace": "Pace Chaser",
+    "pace chaser": "Pace Chaser",
+    "chaser": "Pace Chaser",
+    "late": "Late Surger",
+    "late surger": "Late Surger",
+    "surger": "Late Surger",
+    "end": "End Closer",
+    "end closer": "End Closer",
+    "closer": "End Closer",
+}
+SPECIALTY_DISTANCES = ("Sprint", "Mile", "Medium", "Long")
+_SPECIALTY_DISTANCE_ALIASES = {
+    "sprint": "Sprint",
+    "mile": "Mile",
+    "milha": "Mile",
+    "medium": "Medium",
+    "media": "Medium",
+    "média": "Medium",
+    "long": "Long",
+    "longa": "Long",
+}
+
+
+def normalize_specialty_style(text: str) -> str | None:
+    """Estilo de especialização, só entre as opções oferecidas."""
+    style = " ".join(text.strip().lower().strip(" .!💜🏇").split())
+    return _SPECIALTY_STYLE_ALIASES.get(style)
+
+
+def normalize_specialty_distance(text: str) -> str | None:
+    """Distância de especialização, só entre as opções oferecidas."""
+    distance = " ".join(text.strip().lower().strip(" .!💜🏇").split())
+    return _SPECIALTY_DISTANCE_ALIASES.get(distance)
+
+
 def _esc(text: str) -> str:
     return discord.utils.escape_markdown(str(text))
 
@@ -820,13 +879,31 @@ def registro_summary(data: dict, full: bool = True,
         lines.append(f"• ID de treinador no jogo: `{data['trainer_id']}`")
     lines.append(f"• Rank no Team Trials: **{data['rank']}**")
     if full:
-        lines.append("• Foto de perfil: "
-                     + (f"<{data['photo']}>" if data["photo"] else "não enviada"))
-        lines.append("• Bio: " + (_esc(data["bio"]) if data["bio"]
-                                   else "não enviada"))
-        lines.append("• Rede social: "
-                     + (_esc(data["social"]) if data["social"]
+        favorite_uma = data.get("favorite_uma", "")
+        card_color = data.get("card_color", "")
+        specialty_style = data.get("specialty_style", "")
+        specialty_distance = data.get("specialty_distance", "")
+        photo = data.get("photo", "")
+        bio = data.get("bio", "")
+        social = data.get("social", "")
+        lines.append("• Uma favorita: "
+                     + (_esc(favorite_uma) if favorite_uma
                         else "não enviada"))
+        lines.append("• Cor do cartão de treinador: "
+                     + (f"**{_esc(card_color)}**" if card_color
+                        else "não enviada"))
+        lines.append("• Especialização (estilo): "
+                     + (f"**{_esc(specialty_style)}**" if specialty_style
+                        else "não enviada"))
+        lines.append("• Especialização (distância): "
+                     + (f"**{_esc(specialty_distance)}**"
+                        if specialty_distance else "não enviada"))
+        lines.append("• Foto de perfil: "
+                     + (f"<{photo}>" if photo else "não enviada"))
+        lines.append("• Bio/comentário: "
+                     + (_esc(bio) if bio else "não enviada"))
+        lines.append("• Rede social: "
+                     + (_esc(social) if social else "não enviada"))
     lines.append(f"• Regras aceitas: sim · {data['when']} (Brasília)")
     return "\n".join(lines)
 
@@ -941,7 +1018,7 @@ async def run_registro(ctx, modo: str = "registro") -> None:
         while True:
             name = await _ask(
                 dm, author.id,
-                "**1/6** Qual é o seu **nome de treinador no jogo**, "
+                "**1/10** Qual é o seu **nome de treinador no jogo**, "
                 "do jeitinho que aparece lá?")
             if 0 < len(name) <= 100:
                 data["trainer_name"] = name
@@ -953,7 +1030,7 @@ async def run_registro(ctx, modo: str = "registro") -> None:
         while True:
             raw = await _ask(
                 dm, author.id,
-                "**2/6** E o seu **ID de treinador no jogo**? Só os "
+                "**2/10** E o seu **ID de treinador no jogo**? Só os "
                 "números, tá? A gente usa nome + ID pra conferir os "
                 "resultados das corridas e lançar no site.")
             trainer_id = valid_trainer_id(raw)
@@ -967,7 +1044,7 @@ async def run_registro(ctx, modo: str = "registro") -> None:
         while True:
             raw = await _ask(
                 dm, author.id,
-                "**3/6** Qual é o seu **rank no Team Trials**? É o rank "
+                "**3/10** Qual é o seu **rank no Team Trials**? É o rank "
                 "em letra, tipo **Rank B**, **Rank A**, **Rank S**, "
                 "**Rank SS** ou **Rank UG** — não são os pontos, tá? "
                 "Qualquer rank pode correr, ele só serve pra balancear "
@@ -979,11 +1056,78 @@ async def run_registro(ctx, modo: str = "registro") -> None:
             await dm.send("Não entendi esse rank 😵 Manda só a letra, "
                           "tipo `Rank S` ou `Rank UG`, sem os pontos.")
 
-        # 4) foto opcional
+        # 4) Uma favorita opcional (vai no cartão de treinador)
+        raw = await _ask(
+            dm, author.id,
+            "**4/10** Qual é a sua **Uma favorita** pro seu cartão de "
+            "treinador? Escreve o nome dela aqui, ou manda **pular**.")
+        data["favorite_uma"] = "" if is_skip(raw) else raw[:100]
+
+        # 5) cor do cartão opcional
         while True:
             raw = await _ask(
                 dm, author.id,
-                "**4/6** Quer mandar um **link de foto de perfil** pro "
+                "**5/10** Que **cor** você quer no seu **cartão de "
+                "treinador**? Escolhe uma: **verde**, **roxo**, "
+                "**amarelo**, **azul**, **rosa**, **vermelho**, "
+                "**preto** ou **branco**. Ou manda **pular** pra deixar "
+                "sem cor escolhida.")
+            if is_skip(raw):
+                data["card_color"] = ""
+                break
+            card_color = normalize_card_color(raw)
+            if card_color:
+                data["card_color"] = card_color
+                break
+            await dm.send("Essa cor não tá nas opções 😵 Escolhe "
+                          "**verde**, **roxo**, **amarelo**, **azul**, "
+                          "**rosa**, **vermelho**, **preto** ou "
+                          "**branco**, ou manda **pular**.")
+
+        # 6) especialização: estilo opcional
+        while True:
+            raw = await _ask(
+                dm, author.id,
+                "**6/10** Qual é o seu **estilo de especialização**? "
+                "Escolhe um: **Front Runner**, **Pace Chaser**, "
+                "**Late Surger** ou **End Closer**. Ou manda **pular** "
+                "pra deixar sem estilo escolhido.")
+            if is_skip(raw):
+                data["specialty_style"] = ""
+                break
+            specialty_style = normalize_specialty_style(raw)
+            if specialty_style:
+                data["specialty_style"] = specialty_style
+                break
+            await dm.send("Esse estilo não tá nas opções 😵 Escolhe "
+                          "**Front Runner**, **Pace Chaser**, "
+                          "**Late Surger** ou **End Closer**, ou manda "
+                          "**pular**.")
+
+        # 7) especialização: distância opcional
+        while True:
+            raw = await _ask(
+                dm, author.id,
+                "**7/10** E qual é a sua **distância de "
+                "especialização**? Escolhe uma: **Sprint**, **Mile**, "
+                "**Medium** ou **Long**. Ou manda **pular** pra deixar "
+                "sem distância escolhida.")
+            if is_skip(raw):
+                data["specialty_distance"] = ""
+                break
+            specialty_distance = normalize_specialty_distance(raw)
+            if specialty_distance:
+                data["specialty_distance"] = specialty_distance
+                break
+            await dm.send("Essa distância não tá nas opções 😵 Escolhe "
+                          "**Sprint**, **Mile**, **Medium** ou **Long**, "
+                          "ou manda **pular**.")
+
+        # 8) foto opcional
+        while True:
+            raw = await _ask(
+                dm, author.id,
+                "**8/10** Quer mandar um **link de foto de perfil** pro "
                 "seu perfil no site? Cola o link aqui, ou manda "
                 "**pular** pra deixar sem foto. A foto passa por "
                 "aprovação antes de aparecer, tá?")
@@ -997,18 +1141,18 @@ async def run_registro(ctx, modo: str = "registro") -> None:
             await dm.send("Isso não parece um link. Cola o link da foto "
                           "ou manda **pular**, tá?")
 
-        # 5) bio opcional
+        # 9) bio/comentário opcional
         raw = await _ask(
             dm, author.id,
-            "**5/6** Quer escrever uma **bio curtinha** pro seu perfil? "
-            "Escreve aqui, ou manda **pular**. A bio também passa por "
-            "aprovação.")
+            "**9/10** Quer escrever uma **bio/comentário curtinho** pro "
+            "seu perfil e cartão de treinador? Escreve aqui, ou manda "
+            "**pular**. A bio/comentário também passa por aprovação.")
         data["bio"] = "" if is_skip(raw) else raw[:300]
 
-        # 6) rede social opcional
+        # 10) rede social opcional
         raw = await _ask(
             dm, author.id,
-            "**6/6** Quer deixar alguma **rede social** no perfil? "
+            "**10/10** Quer deixar alguma **rede social** no perfil? "
             "Escreve aqui (ex: @seuusuario), ou manda **pular**.")
         data["social"] = "" if is_skip(raw) else raw[:200]
 
@@ -1022,7 +1166,8 @@ async def run_registro(ctx, modo: str = "registro") -> None:
                 + registro_summary(data)
                 + "\n\nAo confirmar, você aceita as regras da URB: "
                 "respeitar os outros treinadores e os horários, uma conta "
-                "e uma Uma por corrida, dados verdadeiros, e foto/bio "
+                "e uma Uma por corrida, dados verdadeiros, e foto e "
+                "bio/comentário "
                 "sujeitas a aprovação da organização.\n"
                 "Responde **sim** pra confirmar e aceitar, ou **não** "
                 "pra cancelar.")
@@ -1082,7 +1227,8 @@ async def run_registro(ctx, modo: str = "registro") -> None:
     if posted:
         await dm.send(
             "Prontinho, " + apelido + "! 💜 Seu registro foi enviado pra "
-            "organização da URB. Foto e bio passam por aprovação e seu "
+            "organização da URB. Foto e bio/comentário passam por "
+            "aprovação e seu "
             "perfil aparece no site depois de conferido. Boa sorte na "
             "pista! 🏇")
     else:
