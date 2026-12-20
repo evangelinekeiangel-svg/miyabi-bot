@@ -102,7 +102,17 @@
   Trials em letra (ex: Rank S, Rank UG; qualquer rank, só pra balancear) e
   foto/bio/rede social opcionais. Foto e bio passam por aprovação. O
   resumo confirmado é postado no canal registro marcando a pessoa com
-  menção para ela conferir os dados.
+  menção para ela conferir os dados. Pra corrigir o registro, o comando é
+  `!corrigir`, também só no canal registro: mesmo fluxo por DM, resumo
+  postado como correção marcando a pessoa. Se a pessoa confirmar um
+  registro de novo, o resumo sai como atualização.
+- **Inscrição nas corridas**: pelo comando `!inscricao`, só no canal
+  races-registros da URB
+  (https://discord.com/channels/1384368750429470780/1583998029424238602).
+  As inscrições Debut ainda não abriram e a data está a definir: por
+  enquanto a Miyabi avisa isso, lembra que precisa estar registrado com
+  `!registro` no canal registro e que, quando abrir, a inscrição será ali
+  escolhendo a trainee.
 - Primeiros Debuts de Natal (data a definir, inscrições ainda não abertas):
   GP Braia Taça de Prata Debut, GP Braia Presidente da República Debut e
   GP Braia Linneo de Paula Machado Debut — Tokyo, Turf, 1600m Mile,

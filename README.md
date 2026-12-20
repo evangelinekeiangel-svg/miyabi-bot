@@ -36,7 +36,20 @@ e horários de eventos — sempre em horário de Brasília.
   conta/cargo e nunca use "mestre" por lá; os demais são chamados de
   treinador. Se perguntarem a relação entre Lin e Rane, a resposta é que são
   pessoas diferentes e assuntos internos são da staff, sem confirmar ligação
-  alguma. Nunca pede senha.
+  alguma. Nunca pede senha. `!corrigir`, também só no canal registro,
+  refaz o mesmo fluxo por DM e posta o resumo como **correção**, marcando
+  a pessoa. Anti-duplicado simples em memória de sessão (sem banco): se a
+  mesma pessoa confirmar um registro de novo na mesma sessão do bot, o
+  resumo sai como **atualização de registro** em vez de novo registro.
+- **Inscrição nas corridas da URB** (`!inscricao` / `!inscrição`, só no
+  canal races-registros, https://discord.com/channels/1384368750429470780/1583998029424238602;
+  fora dele o bot só orienta a usar lá): as inscrições Debut **ainda não
+  abriram** (data a definir), então por enquanto o bot responde isso,
+  lembra que precisa estar registrado com `!registro` no canal registro e
+  que, quando abrir, será ali escolhendo a trainee. A estrutura do fluxo
+  (DM pergunta trainee e estilo opcional, confirmação com aceite das
+  regras, resumo no canal marcando a pessoa) já está pronta e fechada por
+  padrão: abrir com a variável `URB_INSCRICOES_ABERTAS=true` no Railway.
 - **Conversa com IA**: quando alguém marca **@Miyabi**, chama pelo nome
   (**Miyabi** ou **Miya**, em qualquer posição da mensagem), responde a uma
   mensagem dela, ou usa `!miyabi <texto>`. Ela responde como reply, com
@@ -75,6 +88,7 @@ e horários de eventos — sempre em horário de Brasília.
 | `AI_DAILY_LIMIT` | não | Teto de chamadas de IA/dia (padrão 300) |
 | `AI_COOLDOWN` | não | Segundos entre respostas por usuário (padrão 5) |
 | `URB_REGISTRO_LOG_CHANNEL_ID` | não | Canal de log dos registros da URB. Sem ela, usa o canal ✨┃registro da categoria URB |
+| `URB_INSCRICOES_ABERTAS` | não | `true` abre o `!inscricao` no canal races-registros. Padrão `false` (inscrições Debut fechadas) |
 
 ## Como colocar no ar
 
