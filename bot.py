@@ -95,6 +95,15 @@ URB_INSCRICAO_REDIRECT_TEXT = (
 URB_INSCRICOES_ABERTAS = os.environ.get(
     "URB_INSCRICOES_ABERTAS", "false").strip().lower() in (
         "true", "1", "sim", "yes")
+# Canal daily-e-apostas da URB: torcida com pontos (sem apostas/moeda).
+URB_TORCIDA_CHANNEL_ID = 1583999031888056340
+URB_TORCIDA_CHANNEL_URL = (
+    "https://discord.com/channels/1384368750429470780/1583999031888056340")
+URB_TORCIDA_REDIRECT_TEXT = (
+    "A torcida é só no canal **daily-e-apostas** da URB, treinador: "
+    "manda **!daily**, **!torcida <nome>** ou **!pontos** lá 💜 "
+    + URB_TORCIDA_CHANNEL_URL)
+TORCIDA_DAILY_PONTOS = 100
 REGISTRO_TIMEOUT = 300  # segundos por pergunta do !registro (5 min)
 MAX_REPLY_LEN = 1900  # limite do Discord é 2000; margem de segurança
 HISTORY_LEN = 10  # mensagens de contexto por canal
@@ -108,7 +117,8 @@ COMMAND_PREFIXES = ("!ajuda", "!help", "!guia", "!grandmasters",
                     "!grand-masters", "!pvp", "!tier", "!build",
                     "!imagem", "!desenha", "!pesquisa", "!busca",
                     "!registro", "!registrar", "!corrigir",
-                    "!inscricao", "!inscrição", "!cancelar")
+                    "!inscricao", "!inscrição", "!daily", "!torcida",
+                    "!pontos", "!cancelar")
 
 FALLBACK_TEXT = (
     "Ai, minha cabecinha deu uma travada agora 😵 "
@@ -137,6 +147,8 @@ HELP_TEXT = (
     "• **!corrigir** — corrigir seu registro da URB, no canal registro\n"
     "• **!inscricao** — inscrição nas corridas da URB, só no canal "
     "races-registros (ainda não abriu)\n"
+    "• **!daily** / **!torcida <nome>** / **!pontos** — torcida com "
+    "pontos da URB, só no canal daily-e-apostas (sem apostas, sem moeda)\n"
     "Também converso de verdade: é só me marcar (@Miyabi) ou me chamar pelo "
     "nome pra tirar dúvidas, falar de cronogramas e horários, ou só bater papo. "
     "O guia completo do Grand Masters, em pt-BR, está no #grand-masters."
@@ -157,6 +169,11 @@ URB_HELP_TEXT = (
     "• **!corrigir** — corrigir seu registro, no canal registro\n"
     "• **!inscricao** — inscrição nas corridas, só no canal "
     "races-registros (ainda não abriu, data a definir)\n"
+    "• **!daily** — +100 pontos de torcedor uma vez por dia, no canal "
+    "daily-e-apostas\n"
+    "• **!torcida <nome>** — escolhe seu favorito pra próxima corrida, "
+    "sem custo, no canal daily-e-apostas\n"
+    "• **!pontos** — mostra seus pontos de torcedor da sessão\n"
     "• **!guia** — resumo do cenário Grand Masters\n"
     "• **!build <distância> <estilo>** — modelo de deck, ex: `!build medium pace`\n"
     "• **!pvp** / **!tier** — tiers atuais\n"
@@ -321,7 +338,7 @@ também só no canal registro. A inscrição nas corridas Debut ainda não \
 abriu (data a definir): quando abrir, será pelo comando !inscricao, só no \
 canal races-registros da URB \
 (https://discord.com/channels/1384368750429470780/1583998029424238602), \
-escolhendo a trainee, e a pessoa precisa estar registrada antes.
+escolhendo a trainee, e a pessoa precisa estar registrada antes. A torcida com pontos é só no canal daily-e-apostas da URB (https://discord.com/channels/1384368750429470780/1583999031888056340): !daily dá +100 pontos de torcedor uma vez por dia, !torcida <nome> registra o favorito pra próxima corrida sem custo e !pontos mostra o saldo da sessão. Pontos são só ranking de torcida: não valem dinheiro, não são moeda e nunca são apostados nem perdidos. Não monte nem incentive apostas.
 - Responda em português brasileiro, a menos que a pessoa fale claramente em \
 outro idioma — aí acompanhe o idioma dela.
 - Horários sempre no horário de Brasília (UTC-3), salvo se pedirem outro fuso.
@@ -1135,6 +1152,95 @@ async def inscricao(ctx):
     registro_tasks[ctx.author.id] = task
     task.add_done_callback(
         lambda _t, uid=ctx.author.id: registro_tasks.pop(uid, None))
+
+
+# ------------------------------------------- torcida com pontos (URB)
+# Sem apostas, sem moeda, sem perder pontos: só ranking de torcida.
+# Estado em RAM: some ao reiniciar o bot (saldo "da sessão").
+torcida_pontos: dict[int, int] = {}  # user_id -> pontos da sessão
+torcida_daily_data: dict[int, str] = {}  # user_id -> data Brasília do daily
+torcida_favorito: dict[int, str] = {}  # user_id -> favorito próxima corrida
+
+
+def _torcida_channel_ok(ctx) -> bool:
+    return (ctx.guild is not None and is_urb_guild(ctx.guild)
+            and ctx.channel.id == URB_TORCIDA_CHANNEL_ID)
+
+
+async def _torcida_send(ctx, text: str) -> None:
+    await ctx.send(
+        text,
+        allowed_mentions=discord.AllowedMentions(
+            users=True, roles=False, everyone=False))
+
+
+@bot.command(name="daily")
+async def daily_cmd(ctx):
+    if not _torcida_channel_ok(ctx):
+        await ctx.send(URB_TORCIDA_REDIRECT_TEXT)
+        return
+    hoje = datetime.now(BRASILIA).strftime("%Y-%m-%d")
+    uid = ctx.author.id
+    if torcida_daily_data.get(uid) == hoje:
+        await _torcida_send(
+            ctx,
+            f"<@{uid}>, seu daily de hoje já foi resgatado, treinador 💜 "
+            f"Saldo da sessão: **{torcida_pontos.get(uid, 0)} pontos de "
+            "torcedor**. Volta amanhã pra pegar mais +100! "
+            "(Pontos são só ranking de torcida, não valem dinheiro e "
+            "não são apostados.)")
+        return
+    torcida_daily_data[uid] = hoje
+    torcida_pontos[uid] = torcida_pontos.get(uid, 0) + TORCIDA_DAILY_PONTOS
+    await _torcida_send(
+        ctx,
+        f"<@{uid}>, daily resgatado! 🎉 **+{TORCIDA_DAILY_PONTOS} pontos "
+        f"de torcedor**. Saldo da sessão: **{torcida_pontos[uid]} "
+        "pontos**. (Pontos são só ranking de torcida, não valem "
+        "dinheiro e não são apostados.)")
+
+
+@bot.command(name="torcida")
+async def torcida_cmd(ctx, *, nome: str = ""):
+    if not _torcida_channel_ok(ctx):
+        await ctx.send(URB_TORCIDA_REDIRECT_TEXT)
+        return
+    nome = " ".join(nome.split())[:100]
+    uid = ctx.author.id
+    if not nome:
+        atual = torcida_favorito.get(uid)
+        extra = (f" Seu favorito atual é **{_esc(atual)}**."
+                 if atual else "")
+        await _torcida_send(
+            ctx,
+            f"<@{uid}>, pra torcer é assim, treinador: manda "
+            "**!torcida <nome>** com o nome do seu favorito pra próxima "
+            "corrida, ex: `!torcida Rice Shower`. É sem custo, sem "
+            "apostar nada, só torcida e ranking de pontos 💜" + extra)
+        return
+    torcida_favorito[uid] = nome
+    await _torcida_send(
+        ctx,
+        f"<@{uid}>, torcida registrada! 🏇 Seu favorito pra próxima "
+        f"corrida é **{_esc(nome)}**. Sem custo e sem apostar nada, "
+        "só torcida 💜 Boa sorte pra ela!")
+
+
+@bot.command(name="pontos")
+async def pontos_cmd(ctx):
+    if not _torcida_channel_ok(ctx):
+        await ctx.send(URB_TORCIDA_REDIRECT_TEXT)
+        return
+    uid = ctx.author.id
+    favorito = torcida_favorito.get(uid)
+    extra = (f" Favorito pra próxima corrida: **{_esc(favorito)}**."
+             if favorito else " Ainda sem favorito: manda "
+             "**!torcida <nome>** pra escolher.")
+    await _torcida_send(
+        ctx,
+        f"<@{uid}>, você tem **{torcida_pontos.get(uid, 0)} pontos de "
+        "torcedor** nesta sessão 💜" + extra + " (Pontos são só ranking "
+        "de torcida, não valem dinheiro e não são apostados.)")
 
 
 @bot.command(name="cancelar")

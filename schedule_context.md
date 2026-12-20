@@ -113,6 +113,12 @@
   enquanto a Miyabi avisa isso, lembra que precisa estar registrado com
   `!registro` no canal registro e que, quando abrir, a inscrição será ali
   escolhendo a trainee.
+- **Torcida com pontos**: só no canal daily-e-apostas da URB
+  (https://discord.com/channels/1384368750429470780/1583999031888056340).
+  `!daily` dá +100 pontos de torcedor uma vez por dia, `!torcida <nome>`
+  registra o favorito pra próxima corrida sem custo e `!pontos` mostra o
+  saldo da sessão. Sem apostas, sem moeda e sem perder pontos: pontos são
+  só ranking de torcida, não valem dinheiro e nunca são apostados.
 - Primeiros Debuts de Natal (data a definir, inscrições ainda não abertas):
   GP Braia Taça de Prata Debut, GP Braia Presidente da República Debut e
   GP Braia Linneo de Paula Machado Debut — Tokyo, Turf, 1600m Mile,

@@ -50,6 +50,16 @@ e horários de eventos — sempre em horário de Brasília.
   (DM pergunta trainee e estilo opcional, confirmação com aceite das
   regras, resumo no canal marcando a pessoa) já está pronta e fechada por
   padrão: abrir com a variável `URB_INSCRICOES_ABERTAS=true` no Railway.
+- **Torcida com pontos da URB** (`!daily`, `!torcida <nome>` e `!pontos`,
+  só no canal daily-e-apostas,
+  https://discord.com/channels/1384368750429470780/1583999031888056340;
+  fora dele o bot só orienta a usar lá): **sem apostas, sem moeda e sem
+  perder pontos**. `!daily` dá **+100 pontos de torcedor** uma vez por dia
+  por pessoa (data no horário de Brasília), `!torcida <nome>` registra o
+  favorito pra próxima corrida sem custo (`!torcida` sem nome explica o
+  uso) e `!pontos` mostra o saldo. Pontos são só ranking de torcida, não
+  valem dinheiro e nunca são apostados. Estado em RAM (saldo da sessão):
+  reiniciou o bot, zerou.
 - **Conversa com IA**: quando alguém marca **@Miyabi**, chama pelo nome
   (**Miyabi** ou **Miya**, em qualquer posição da mensagem), responde a uma
   mensagem dela, ou usa `!miyabi <texto>`. Ela responde como reply, com
