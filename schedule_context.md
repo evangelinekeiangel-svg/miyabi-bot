@@ -121,8 +121,10 @@
   canal registro marcando a pessoa e pede pra refazer com `!registro` ou
   corrigir com `!corrigir`, sem expor dados parciais. Pra conferir se o
   registro completou, o comando é `!verificar`, também só no canal
-  registro (a memória é só da sessão do bot: se ele reiniciou, pode não
-  achar registro antigo; vale o resumo no canal e o perfil no site).
+  registro (os registros confirmados ficam guardados e sobrevivem a
+  restart do bot; quem se registrou antes disso pode precisar mandar
+  `!corrigir` uma vez pra entrar na memória; vale o resumo no canal e o
+  perfil no site).
 - **Inscrição nas corridas**: pelo comando `!inscricao`, só no canal
   races-registros da URB
   (https://discord.com/channels/1384368750429470780/1583998029424238602).
@@ -135,7 +137,8 @@
   `!daily` dá +100 pontos de torcedor uma vez por dia, `!torcida @pessoa`
   registra o favorito mencionando a pessoa treinadora registrada, pra
   cruzar com o site, sem custo; sem menção, pede pra mencionar e `!pontos` mostra o
-  saldo da sessão. Sem apostas, sem moeda e sem perder pontos: pontos são
+  saldo. Saldo, daily e favorito ficam guardados e sobrevivem a restart
+  do bot. Sem apostas, sem moeda e sem perder pontos: pontos são
   só ranking de torcida, não valem dinheiro e nunca são apostados.
 - **Pesquisa dos Debuts**: no canal noticias da URB, a votação é só com
   as reações 1️⃣, 2️⃣ e 3️⃣. Qualquer outra reação na mensagem da

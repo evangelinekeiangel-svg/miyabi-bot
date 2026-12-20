@@ -45,9 +45,10 @@ e horários de eventos — sempre em horário de Brasília.
   pessoas diferentes e assuntos internos são da staff, sem confirmar ligação
   alguma. Nunca pede senha. `!corrigir`, também só no canal registro,
   refaz o mesmo fluxo por DM e posta o resumo como **correção**, marcando
-  a pessoa. Anti-duplicado simples em memória de sessão (sem banco): se a
-  mesma pessoa confirmar um registro de novo na mesma sessão do bot, o
-  resumo sai como **atualização de registro** em vez de novo registro.
+  a pessoa. Anti-duplicado: os registros confirmados ficam guardados no
+  estado persistente (JSON em `URB_STATE_PATH`, ver abaixo); se a mesma
+  pessoa confirmar um registro de novo, o resumo sai como **atualização
+  de registro** em vez de novo registro.
   Ao confirmar registro/correção, o bot dá automaticamente o cargo
   **Membro URB inscrito** (id `1583990764659286026`, variável
   `URB_MEMBRO_INSCRITO_ROLE_ID`); se faltar permissão ou o cargo estiver
@@ -60,13 +61,13 @@ e horários de eventos — sempre em horário de Brasília.
   sem expor nenhum dado parcial. Se a pessoa mandar `!registro` tendo um
   fluxo já aberto, o bot avisa marcando ela pra responder o DM ou mandar
   `!cancelar` e refazer. `!verificar`, também só no canal registro,
-  responde marcando a pessoa: fluxo aberto no DM, registro confirmado
-  nesta sessão, ou nenhum registro encontrado (pedindo `!registro`).
-  **Limitação**: confirmados, fluxo aberto e anti-duplicado vivem só em
-  **memória RAM da sessão** do bot — reiniciou o bot, a memória zera e o
-  `!verificar` pode dizer que não achou registro de quem já se registrou
-  antes; nesse caso vale o resumo postado no canal registro e o perfil
-  no site.
+  responde marcando a pessoa: fluxo aberto no DM, registro confirmado,
+  ou nenhum registro encontrado (pedindo `!registro`). Registros
+  confirmados persistem no JSON de `URB_STATE_PATH` e são recarregados ao
+  iniciar, então sobrevivem a restart do bot; só o fluxo aberto no DM é
+  memória de sessão. Quem se registrou antes dessa persistência pode não
+  aparecer no `!verificar` até mandar `!corrigir` uma vez; vale o resumo
+  postado no canal registro e o perfil no site.
 - **Inscrição nas corridas da URB** (`!inscricao` / `!inscrição`, só no
   canal races-registros, https://discord.com/channels/1384368750429470780/1583998029424238602;
   fora dele o bot só orienta a usar lá): as inscrições Debut **ainda não
@@ -85,8 +86,9 @@ e horários de eventos — sempre em horário de Brasília.
   favorito mencionando a pessoa treinadora registrada (guarda ID/nome/
   apelido do favorito e quem torceu, pra cruzar com o site), sem custo;
   texto sem menção pede pra mencionar a pessoa e `!pontos` mostra o saldo. Pontos são só ranking de torcida, não
-  valem dinheiro e nunca são apostados. Estado em RAM (saldo da sessão):
-  reiniciou o bot, zerou.
+  valem dinheiro e nunca são apostados. Saldo, daily do dia e favorito
+  persistem no JSON de `URB_STATE_PATH` (salvos a cada alteração e
+  recarregados ao iniciar), então sobrevivem a restart do bot.
 - **Pesquisa dos Debuts da URB**: na mensagem da pesquisa no canal
   noticias (canal `1583979745379623043`, mensagem
   `1584003288595173498`), só ficam as reações **1️⃣, 2️⃣ e 3️⃣**. Se
@@ -98,8 +100,19 @@ e horários de eventos — sempre em horário de Brasília.
   mensagem dela, ou usa `!miyabi <texto>`. Ela responde como reply, com
   indicador de "digitando…", em pt-BR e no personagem.
 - **Memória curta**: últimas ~10 mensagens de cada canal ficam em RAM pra ela
-  entender o contexto ("o que você acha disso?"). Nada é gravado em disco;
-  reiniciou o bot, esqueceu.
+  entender o contexto ("o que você acha disso?"); reiniciou o bot,
+  esqueceu. Em disco só vai o estado da URB (registros confirmados e
+  torcida) no JSON de `URB_STATE_PATH`.
+- **Estado persistente da URB**: registros confirmados, pontos da
+  torcida, data do daily e favorito ficam num JSON local (padrão
+  `urb_state.json` ao lado do `bot.py`, caminho configurável por
+  `URB_STATE_PATH`; caminho relativo é resolvido ao lado do `bot.py`).
+  O bot carrega o arquivo ao iniciar e salva a cada alteração (escrita
+  atômica). **Limitação do Railway**: sem um Volume montado, o
+  filesystem é efêmero — o arquivo sobrevive a restart do processo, mas
+  some em redeploy/rebuild/nova instância. Pra persistência de verdade,
+  monte um Volume no serviço e aponte `URB_STATE_PATH` pra dentro dele
+  (ex.: `/data/urb_state.json`).
 - **Personalidade** (no prompt, dentro do `bot.py`): serva devotada só do
   mestre Rane (reconhecido pelo ID do Discord, com marca que só o sistema
   coloca — ninguém consegue se passar por ele); simpática e prestativa com
@@ -135,6 +148,7 @@ e horários de eventos — sempre em horário de Brasília.
 | `URB_MEMBRO_INSCRITO_ROLE_ID` | não | Cargo dado ao confirmar registro/correção URB. Padrão `1583990764659286026` (Membro URB inscrito) |
 | `URB_PESQUISA_DEBUT_CHANNEL_ID` | não | Canal da pesquisa dos Debuts URB. Padrão `1583979745379623043` (noticias) |
 | `URB_PESQUISA_DEBUT_MESSAGE_ID` | não | Mensagem da pesquisa dos Debuts URB; reações fora de 1️⃣/2️⃣/3️⃣ são removidas. Padrão `1584003288595173498` |
+| `URB_STATE_PATH` | não | JSON com registros confirmados e torcida (pontos/daily/favorito). Padrão `urb_state.json` ao lado do `bot.py`. No Railway, aponte pra um Volume (ex.: `/data/urb_state.json`); sem Volume o filesystem é efêmero e some em redeploy |
 
 ## Como colocar no ar
 

@@ -25,12 +25,19 @@ Variáveis de ambiente (Railway > Variables):
                     Reações diferentes de 1️⃣, 2️⃣ e 3️⃣ são removidas.
   URB_PESQUISA_DEBUT_CHANNEL_ID
                     opcional; canal da pesquisa dos Debuts da URB.
+  URB_STATE_PATH    opcional; caminho do JSON com estado persistente da
+                    URB (registros confirmados, pontos/daily/favorito da
+                    torcida). Padrão: urb_state.json ao lado do bot.py.
+                    No Railway, aponte para um Volume montado (ex.:
+                    /data/urb_state.json); sem Volume o filesystem é
+                    efêmero e o arquivo some em redeploy/rebuild.
 
 Conhecimento editável: schedule_context.md, ao lado deste arquivo. O bot relê
 o arquivo quando ele muda, sem precisar reiniciar.
 
 Memória de conversa: últimas ~10 mensagens por canal, só em memória RAM
-(some ao reiniciar) — nada é gravado em disco.
+(some ao reiniciar). O estado da URB (registros confirmados e torcida) é
+gravado no JSON de URB_STATE_PATH e recarregado ao iniciar.
 """
 
 from __future__ import annotations
@@ -40,6 +47,7 @@ import base64
 import collections
 import html as html_lib
 import io
+import json
 import urllib.parse
 import os
 import re
@@ -127,6 +135,104 @@ HISTORY_MSG_CAP = 600  # caracteres por mensagem guardada no contexto
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 SCHEDULE_PATH = os.path.join(BASE_DIR, "schedule_context.md")
 
+# ------------------------------------------------ estado persistente (URB)
+# Registros confirmados + torcida (pontos, daily e favorito) em JSON local.
+# Caminho configurável por URB_STATE_PATH; relativo = ao lado do bot.py.
+# LIMITAÇÃO Railway: sem Volume montado o filesystem é efêmero — o arquivo
+# sobrevive a restart do processo, mas some em redeploy/rebuild/nova
+# instância. Para persistência de verdade, monte um Volume e aponte
+# URB_STATE_PATH para dentro dele (ex.: /data/urb_state.json).
+_urb_state_env = os.environ.get("URB_STATE_PATH", "").strip()
+if _urb_state_env:
+    URB_STATE_PATH = os.path.expanduser(_urb_state_env)
+    if not os.path.isabs(URB_STATE_PATH):
+        URB_STATE_PATH = os.path.join(BASE_DIR, URB_STATE_PATH)
+else:
+    URB_STATE_PATH = os.path.join(BASE_DIR, "urb_state.json")
+
+registro_confirmados_sessao: set[int] = set()  # user_ids com registro confirmado
+torcida_pontos: dict[int, int] = {}       # user_id -> pontos de torcedor
+torcida_daily_data: dict[int, str] = {}   # user_id -> data Brasília do daily
+torcida_favorito: dict[int, dict] = {}
+# torcedor_id -> {torcedor_id, torcedor_nome, favorito_id,
+#                 favorito_nome, favorito_apelido}
+
+
+def _urb_state_load() -> None:
+    """Carrega o estado da URB do JSON ao iniciar. Arquivo ausente ou
+    inválido não derruba o bot: começa vazio e registra no log."""
+    try:
+        with open(URB_STATE_PATH, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except FileNotFoundError:
+        return
+    except (OSError, ValueError) as exc:
+        print(f"[urb-state] não consegui ler {URB_STATE_PATH}: {exc!r}; "
+              "começando com estado vazio")
+        return
+    if not isinstance(data, dict):
+        print(f"[urb-state] {URB_STATE_PATH} não é um objeto JSON; "
+              "começando com estado vazio")
+        return
+    for uid in data.get("registro_confirmados") or []:
+        try:
+            registro_confirmados_sessao.add(int(uid))
+        except (TypeError, ValueError):
+            continue
+    for uid, pontos in (data.get("torcida_pontos") or {}).items():
+        try:
+            torcida_pontos[int(uid)] = int(pontos)
+        except (TypeError, ValueError):
+            continue
+    for uid, dia in (data.get("torcida_daily_data") or {}).items():
+        try:
+            torcida_daily_data[int(uid)] = str(dia)
+        except (TypeError, ValueError):
+            continue
+    for uid, favorito in (data.get("torcida_favorito") or {}).items():
+        if not isinstance(favorito, dict):
+            continue
+        try:
+            torcedor_id = int(uid)
+            favorito = dict(favorito)
+            favorito["torcedor_id"] = int(
+                favorito.get("torcedor_id", torcedor_id))
+            favorito["favorito_id"] = int(favorito["favorito_id"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        torcida_favorito[torcedor_id] = favorito
+    print(f"[urb-state] estado carregado de {URB_STATE_PATH}: "
+          f"{len(registro_confirmados_sessao)} registros, "
+          f"{len(torcida_pontos)} saldos de torcida")
+
+
+def urb_state_save() -> None:
+    """Salva o estado da URB no JSON (escrita atômica via arquivo
+    temporário + replace). Falha de disco só vai pro log, nunca quebra
+    o comando que chamou."""
+    data = {
+        "registro_confirmados": sorted(registro_confirmados_sessao),
+        "torcida_pontos": {str(k): v for k, v in torcida_pontos.items()},
+        "torcida_daily_data": {
+            str(k): v for k, v in torcida_daily_data.items()},
+        "torcida_favorito": {
+            str(k): v for k, v in torcida_favorito.items()},
+    }
+    try:
+        pasta = os.path.dirname(URB_STATE_PATH)
+        if pasta:
+            os.makedirs(pasta, exist_ok=True)
+        tmp_path = URB_STATE_PATH + ".tmp"
+        with open(tmp_path, "w", encoding="utf-8") as fh:
+            json.dump(data, fh, ensure_ascii=False, indent=2)
+            fh.write("\n")
+        os.replace(tmp_path, URB_STATE_PATH)
+    except OSError as exc:
+        print(f"[urb-state] não consegui salvar {URB_STATE_PATH}: {exc!r}")
+
+
+_urb_state_load()
+
 NAME_CALL = re.compile(r"\bmiyabi\b|\bmiya\b", re.IGNORECASE)
 COMMAND_PREFIXES = ("!ajuda", "!help", "!guia", "!grandmasters",
                     "!grand-masters", "!pvp", "!tier", "!build",
@@ -193,7 +299,7 @@ URB_HELP_TEXT = (
     "• **!torcida @pessoa** — torce por uma pessoa treinadora "
     "registrada, mencionando ela, "
     "sem custo, no canal daily-e-torcida\n"
-    "• **!pontos** — mostra seus pontos de torcedor da sessão\n"
+    "• **!pontos** — mostra seus pontos de torcedor\n"
     "• **!guia** — resumo do cenário Grand Masters\n"
     "• **!build <distância> <estilo>** — modelo de deck, ex: `!build medium pace`\n"
     "• **!pvp** / **!tier** — tiers atuais\n"
@@ -362,7 +468,7 @@ expor dados parciais. Pra conferir se o registro completou, o comando é \
 abriu (data a definir): quando abrir, será pelo comando !inscricao, só no \
 canal races-registros da URB \
 (https://discord.com/channels/1384368750429470780/1583998029424238602), \
-escolhendo a trainee, e a pessoa precisa estar registrada antes. A torcida com pontos é só no canal daily-e-torcida da URB (https://discord.com/channels/1384368750429470780/1583999031888056340): !daily dá +100 pontos de torcedor uma vez por dia, !torcida @pessoa registra o favorito mencionando a pessoa treinadora registrada, cruzando com o site, sem custo e !pontos mostra o saldo da sessão. Pontos são só ranking de torcida: não valem dinheiro, não são moeda e nunca são apostados nem perdidos. Não monte nem incentive apostas.
+escolhendo a trainee, e a pessoa precisa estar registrada antes. A torcida com pontos é só no canal daily-e-torcida da URB (https://discord.com/channels/1384368750429470780/1583999031888056340): !daily dá +100 pontos de torcedor uma vez por dia, !torcida @pessoa registra o favorito mencionando a pessoa treinadora registrada, cruzando com o site, sem custo e !pontos mostra o saldo. Pontos são só ranking de torcida: não valem dinheiro, não são moeda e nunca são apostados nem perdidos. Não monte nem incentive apostas.
 - Responda em português brasileiro, a menos que a pessoa fale claramente em \
 outro idioma — aí acompanhe o idioma dela.
 - Horários sempre no horário de Brasília (UTC-3), salvo se pedirem outro fuso.
@@ -742,9 +848,9 @@ def _reacao_pesquisa_debut_permitida(emoji) -> bool:
 # canal de log (URB_REGISTRO_LOG_CHANNEL_ID ou canal urb-registros), de
 # onde a organização lança na planilha privada do ADM e no site.
 registro_tasks: dict[int, asyncio.Task] = {}  # user_id -> fluxo em andamento
-# Anti-duplicado simples, só nesta sessão do bot (sem banco): quem já
-# confirmou um registro e confirmar de novo vira atualização/correção.
-registro_confirmados_sessao: set[int] = set()
+# Anti-duplicado: registro_confirmados_sessao (declarado no estado
+# persistente, no topo) guarda quem já confirmou; confirmar de novo vira
+# atualização/correção. Sobrevive a restart via URB_STATE_PATH.
 # user_id -> "registro" | "corrigir" | "inscricao" (fluxo aberto no DM)
 registro_task_modos: dict[int, str] = {}
 
@@ -1261,6 +1367,7 @@ async def run_registro(ctx, modo: str = "registro") -> None:
     else:
         kind = "novo"
     registro_confirmados_sessao.add(author.id)
+    urb_state_save()
     await _dar_cargo_membro_urb(guild, author)
     log_channel = await find_registro_log_channel(guild)
     posted = False
@@ -1345,11 +1452,11 @@ async def corrigir(ctx):
 
 @bot.command(name="verificar")
 async def verificar(ctx):
-    """Confere o registro da pessoa nesta sessão do bot (memória RAM).
+    """Confere o registro da pessoa (estado persistente em JSON).
 
     Só no canal registro: responde marcando a pessoa se há fluxo
-    aberto no DM, registro confirmado nesta sessão, ou nenhum
-    registro encontrado (aí pede !registro)."""
+    aberto no DM, registro confirmado, ou nenhum registro encontrado
+    (aí pede !registro)."""
     if (ctx.guild is None or not is_urb_guild(ctx.guild)
             or ctx.channel.id != URB_REGISTRO_DEFAULT_CHANNEL_ID):
         await ctx.send(URB_REGISTRO_REDIRECT_TEXT)
@@ -1371,18 +1478,18 @@ async def verificar(ctx):
             allowed_mentions=mention)
     elif uid in registro_confirmados_sessao:
         await ctx.send(
-            f"<@{uid}>, seu registro tá **confirmado** nesta sessão "
-            "do bot, treinador 💜 Se algum dado tiver errado, manda "
+            f"<@{uid}>, seu registro tá **confirmado**, treinador 💜 "
+            "Se algum dado tiver errado, manda "
             "**!corrigir** aqui que a gente ajeita.",
             allowed_mentions=mention)
     else:
         await ctx.send(
-            f"<@{uid}>, não achei nenhum registro seu **nesta sessão "
-            "do bot**, treinador 😵 Manda **!registro** aqui e "
-            "responde as perguntinhas no DM até confirmar com **sim**. "
-            "(Se você já se registrou antes e o bot reiniciou depois, "
-            "minha memória da sessão zera: vale o resumo postado aqui "
-            "no canal e seu perfil no site.)",
+            f"<@{uid}>, não achei nenhum registro seu, treinador 😵 "
+            "Manda **!registro** aqui e responde as perguntinhas no DM "
+            "até confirmar com **sim**. (Se você se registrou antes de "
+            "eu passar a guardar os registros, vale o resumo postado "
+            "aqui no canal e seu perfil no site; manda **!corrigir** "
+            "pra eu guardar o seu.)",
             allowed_mentions=mention)
 
 
@@ -1504,12 +1611,9 @@ async def inscricao(ctx):
 
 # ------------------------------------------- torcida com pontos (URB)
 # Sem apostas, sem moeda, sem perder pontos: só ranking de torcida.
-# Estado em RAM: some ao reiniciar o bot (saldo "da sessão").
-torcida_pontos: dict[int, int] = {}  # user_id -> pontos da sessão
-torcida_daily_data: dict[int, str] = {}  # user_id -> data Brasília do daily
-torcida_favorito: dict[int, dict] = {}
-# torcedor_id -> {torcedor_id, torcedor_nome, favorito_id,
-#                 favorito_nome, favorito_apelido}
+# torcida_pontos/torcida_daily_data/torcida_favorito vivem no estado
+# persistente (topo do arquivo) e são salvos em URB_STATE_PATH a cada
+# alteração, então saldo, daily e favorito sobrevivem a restart.
 
 
 def _torcida_channel_ok(ctx) -> bool:
@@ -1535,17 +1639,18 @@ async def daily_cmd(ctx):
         await _torcida_send(
             ctx,
             f"<@{uid}>, seu daily de hoje já foi resgatado, treinador 💜 "
-            f"Saldo da sessão: **{torcida_pontos.get(uid, 0)} pontos de "
+            f"Saldo: **{torcida_pontos.get(uid, 0)} pontos de "
             "torcedor**. Volta amanhã pra pegar mais +100! "
             "(Pontos são só ranking de torcida, não valem dinheiro e "
             "não são apostados.)")
         return
     torcida_daily_data[uid] = hoje
     torcida_pontos[uid] = torcida_pontos.get(uid, 0) + TORCIDA_DAILY_PONTOS
+    urb_state_save()
     await _torcida_send(
         ctx,
         f"<@{uid}>, daily resgatado! 🎉 **+{TORCIDA_DAILY_PONTOS} pontos "
-        f"de torcedor**. Saldo da sessão: **{torcida_pontos[uid]} "
+        f"de torcedor**. Saldo: **{torcida_pontos[uid]} "
         "pontos**. (Pontos são só ranking de torcida, não valem "
         "dinheiro e não são apostados.)")
 
@@ -1578,6 +1683,7 @@ async def torcida_cmd(ctx, *, texto: str = ""):
         "favorito_nome": favorito.name,
         "favorito_apelido": apelido,
     }
+    urb_state_save()
     await _torcida_send(
         ctx,
         f"<@{uid}>, torcida registrada! 🏇 Você está torcendo por "
@@ -1598,7 +1704,7 @@ async def pontos_cmd(ctx):
     await _torcida_send(
         ctx,
         f"<@{uid}>, você tem **{torcida_pontos.get(uid, 0)} pontos de "
-        "torcedor** nesta sessão 💜" + extra + " (Pontos são só ranking "
+        "torcedor** 💜" + extra + " (Pontos são só ranking "
         "de torcida, não valem dinheiro e não são apostados.)")
 
 
