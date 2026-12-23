@@ -12,7 +12,10 @@ Variáveis de ambiente (Railway > Variables):
   DISCORD_TOKEN     token do bot (já existe no Railway). NUNCA cole em chat.
   GEMINI_API_KEY    chave gratuita do Google AI Studio. Sem ela, o bot roda
                     só com comandos e respostas prontas (degrada com graça).
-  GEMINI_MODEL      opcional; padrão "gemini-3.8-flash" (camada gratuita).
+  GEMINI_MODEL      opcional; padrão "gemini-helium" (camada gratuita).
+  GEMINI_FALLBACK_MODEL
+                    opcional; padrão "gemini-3.8-flash". Usado se o
+                    modelo principal falhar, antes da reserva Groq.
   AI_DAILY_LIMIT    opcional; teto de chamadas de IA por dia (padrão 300).
   AI_COOLDOWN       opcional; segundos entre respostas de IA por usuário
                     (padrão 5; o mestre Rane é isento).
@@ -68,7 +71,8 @@ except Exception:  # sem tzdata: Brasília é UTC-3 o ano todo (sem horário de 
 # ------------------------------------------------------------------ config
 DISCORD_TOKEN = os.environ.get("DISCORD_TOKEN", "")
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
-GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.8-flash")
+GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-helium")
+GEMINI_FALLBACK_MODEL = os.environ.get("GEMINI_FALLBACK_MODEL", "gemini-3.8-flash")
 GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "").strip()
 GROQ_MODEL = os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile")
 AI_DAILY_LIMIT = int(os.environ.get("AI_DAILY_LIMIT", "300"))
@@ -653,7 +657,8 @@ def rate_limit_register(user_id: int) -> None:
     daily["count"] += 1
 
 
-async def ask_gemini(channel_id: int, guild_id: int | None = None) -> str | None:
+async def ask_gemini(channel_id: int, guild_id: int | None = None,
+                     model: str | None = None) -> str | None:
     """Chama o Gemini (REST). Retorna o texto da resposta ou None em erro."""
     payload = {
         "system_instruction": {
@@ -667,7 +672,7 @@ async def ask_gemini(channel_id: int, guild_id: int | None = None) -> str | None
         },
     }
     url = (f"https://generativelanguage.googleapis.com/v1beta/models/"
-           f"{GEMINI_MODEL}:generateContent")
+           f"{model or GEMINI_MODEL}:generateContent")
     # Uma tentativa só, com timeout curto: retry aqui só fazia a pessoa
     # esperar o dobro antes do fallback Groq responder.
     resp = None
@@ -733,6 +738,11 @@ async def ask_ai(channel_id: int, guild_id: int | None = None) -> str | None:
         if text is not None:
             return text
     text = await ask_gemini(channel_id, guild_id)
+    if text is None and GEMINI_FALLBACK_MODEL != GEMINI_MODEL:
+        # Modelo novo (Helium) falhou: tenta o anterior antes do Groq,
+        # pra troca de modelo nunca deixar a Miyabi muda.
+        text = await ask_gemini(channel_id, guild_id,
+                                model=GEMINI_FALLBACK_MODEL)
     if text is None:
         _gemini_down_until = time.time() + GEMINI_CIRCUIT_SECONDS
         text = await ask_groq(channel_id, guild_id)
@@ -1517,16 +1527,25 @@ async def run_inscricao(ctx) -> None:
         return
     try:
         while True:
+            corrida = await _ask(
+                dm, author.id,
+                "**1/3** Em qual **corrida aberta** você quer se "
+                "inscrever, treinador? Manda o nome dela "
+                "(ex: Mambo Stakes, GP Braia Debut).")
+            if 0 < len(corrida) <= 100:
+                break
+            await dm.send("Manda o nome da corrida de novo, por favor?")
+        while True:
             trainee = await _ask(
                 dm, author.id,
-                "**1/2** Qual **trainee** (Uma Musume) você vai correr? "
+                "**2/3** Qual **trainee** (Uma Musume) você vai correr? "
                 "Manda o nome dela do jeitinho que aparece no jogo.")
             if 0 < len(trainee) <= 100:
                 break
             await dm.send("Manda o nome da trainee de novo, por favor?")
         estilo = await _ask(
             dm, author.id,
-            "**2/2** Qual o **estilo** dela? Front, Pace, Late ou End — "
+            "**3/3** Qual o **estilo** dela? Front, Pace, Late ou End — "
             "ou manda **pular**.")
         estilo = "" if is_skip(estilo) else estilo[:50]
         when = datetime.now(BRASILIA).strftime("%d/%m/%Y %H:%M")
@@ -1534,6 +1553,7 @@ async def run_inscricao(ctx) -> None:
             "🏇 **Inscrição em corrida — URB**\n"
             f"<@{author.id}>, confere se tá tudo certinho, treinador? 💜\n"
             f"• Discord: `{_esc(author.name)}` (ID {author.id})\n"
+            f"• Corrida: **{_esc(corrida)}**\n"
             f"• Trainee: **{_esc(trainee)}**\n"
             + (f"• Estilo: {_esc(estilo)}\n" if estilo else "")
             + f"• Regras aceitas: sim · {when} (Brasília)")
